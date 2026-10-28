@@ -118,6 +118,20 @@ def test_apply_working_cut_splices_audio_and_remaps_editor_state(tmp_path, monke
         review_workflow.undo_working_cut(job_id, restored["metadata"])
 
 
+@pytest.mark.parametrize(("duration", "warns"), [(1100, False), (1150, False), (1151, True)])
+def test_preflight_uses_relaxed_speedup_limit(duration, warns):
+    review = {
+        "audio_duration": 2000.0,
+        "sermon_target_seconds": 1000.0,
+        "include_dynamic": False,
+    }
+    result = review_workflow.build_preflight(
+        review, {"sermon_start": 0.0, "sermon_end": float(duration)}
+    )
+    assert result["ready"] is True
+    assert bool(result["warnings"]) is warns
+
+
 def test_preflight_accepts_exact_target():
     review = {
         "audio_duration": 2000.0,

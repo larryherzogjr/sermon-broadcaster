@@ -90,7 +90,7 @@ MAX_EXPANDED_PAUSE_MS = 1500      # Maximum resulting expanded pause, after slow
 PREFERRED_SLOWDOWN = 0.96         # Aim for at most 4% slowdown before adding pauses
 
 # Tempo adjustment limits
-MAX_SPEEDUP = 1.08   # Don't speed up more than 8%
+MAX_SPEEDUP = 1.15   # Allow up to 15% speedup after trimming long pauses
 MAX_SLOWDOWN = 0.93  # Don't slow down more than 7%
 
 # Paths

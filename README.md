@@ -25,7 +25,7 @@ Built for [Grace Free Lutheran Church](https://gracefree.com/) to streamline wee
 - **Duration fitting** to any target length:
   - Trims long pauses (configurable threshold)
   - Expands short pauses if sermon needs to be longer
-  - Tempo adjustment (up to 8% faster or 7% slower) without pitch change
+  - Tempo adjustment (up to 15% faster or 7% slower) without pitch change
 - **Two bumper variants** (selectable independently or together):
   - **Dynamic teaser:** Claude selects a compelling 12-22 second clip from the sermon, extracted and mixed into the intro
   - **Stock teaser:** Pre-mixed evergreen intro file used as-is
@@ -189,7 +189,7 @@ All tunable parameters live in `config.py`:
 | `DEFAULT_BROADCAST_DURATION` | `29:30` | Full broadcast target (with bumpers) |
 | `TEASER_WINDOW_START` | `12.0` | Where teaser sits in the intro (seconds) |
 | `TEASER_WINDOW_END` | `35.0` | End of teaser window |
-| `MAX_SPEEDUP` | `1.08` | Maximum tempo speedup (8%) |
+| `MAX_SPEEDUP` | `1.15` | Maximum tempo speedup (15%), after trimming long pauses |
 | `MAX_SLOWDOWN` | `0.93` | Maximum tempo slowdown (7%) |
 | `MAX_AUTOMATIC_SHORTFALL_SECONDS` | `300` | Allow selections up to 5:00 short; pause and tempo limits still apply |
 | `PREFERRED_SLOWDOWN` | `0.96` | Reserve half the shortfall for slowdown, up to 4%; fall back to the 7% hard limit if needed |

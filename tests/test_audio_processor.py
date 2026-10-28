@@ -1,9 +1,38 @@
 import shutil
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from pipeline import audio_processor
+
+
+@pytest.mark.parametrize(("duration", "factor"), [(1100, 1.10), (1150, 1.15), (1200, 1.15)])
+def test_long_sermon_uses_more_speedup_but_respects_limit(monkeypatch, tmp_path, duration, factor):
+    source = str(tmp_path / "sermon.wav")
+    durations = {source: float(duration)}
+    monkeypatch.setattr(audio_processor, "get_audio_duration", lambda path: durations[path])
+    monkeypatch.setattr(audio_processor, "detect_pauses", lambda path: [])
+    monkeypatch.setattr(audio_processor, "_diag_check", lambda *args: None)
+
+    def trim(path, pauses, output, max_trim):
+        durations[output] = durations[path]
+        return output, 0.0
+
+    def tempo(path, requested_factor, output):
+        durations[output] = durations[path] / requested_factor
+        return output
+
+    def encode(path, output):
+        durations[output] = durations[path]
+
+    monkeypatch.setattr(audio_processor, "trim_silences", trim)
+    monkeypatch.setattr(audio_processor, "adjust_tempo", tempo)
+    monkeypatch.setattr(audio_processor, "encode_final", encode)
+    result = audio_processor.fit_to_duration(source, "16:40", str(tmp_path / "out.mp3"))
+
+    assert result["tempo_factor"] == pytest.approx(factor)
+    assert result["final_duration"] == pytest.approx(duration / factor)
 
 
 def test_short_audio_without_pauses_falls_back_to_tempo(tmp_path, monkeypatch):
