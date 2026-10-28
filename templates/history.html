@@ -176,13 +176,13 @@
             color: var(--text-muted);
         }
     </style>
-    <link rel="stylesheet" href="/static/ui.css">
+    <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
 </head>
 <body>
     <div class="container">
         <header>
             <h1>Job History</h1>
-            <a href="/">+ Start New Broadcast</a>
+            <a href="{{ request.script_root }}/">+ Start New Broadcast</a>
         </header>
 
         <div id="list">
@@ -234,24 +234,24 @@
             const downloadHtml = outputs.map(out => {
                 const label = VARIANT_LABELS[out.variant] || out.variant || 'Download';
                 if (out.available) {
-                    return `<a class="btn btn-download" href="/api/download/${encodeURIComponent(out.filename)}">${escHtml(label)}</a>`;
+                    return `<a class="btn btn-download" href="{{ request.script_root }}/api/download/${encodeURIComponent(out.filename)}">${escHtml(label)}</a>`;
                 }
                 return `<span class="btn btn-download disabled" title="File expired or removed">${escHtml(label)} (expired)</span>`;
             }).join('');
 
             let jobAction = '';
             if (job.status === 'awaiting_review') {
-                jobAction = `<a class="btn btn-feedback next-action" href="/?job=${encodeURIComponent(job.job_id)}">Continue Review</a>`;
+                jobAction = `<a class="btn btn-feedback next-action" href="{{ request.script_root }}/?job=${encodeURIComponent(job.job_id)}">Continue Review</a>`;
             } else if (['queued', 'running', 'analyzing', 'rendering'].includes(job.status)) {
-                jobAction = `<a class="btn btn-feedback next-action" href="/?job=${encodeURIComponent(job.job_id)}">View Progress</a>`;
+                jobAction = `<a class="btn btn-feedback next-action" href="{{ request.script_root }}/?job=${encodeURIComponent(job.job_id)}">View Progress</a>`;
             } else if (job.status === 'failed') {
-                jobAction = `<a class="btn btn-feedback next-action" href="/?job=${encodeURIComponent(job.job_id)}">View Details</a>`;
+                jobAction = `<a class="btn btn-feedback next-action" href="{{ request.script_root }}/?job=${encodeURIComponent(job.job_id)}">View Details</a>`;
             } else if (job.status === 'complete') {
-                jobAction = `<a class="btn btn-feedback next-action" href="/?job=${encodeURIComponent(job.job_id)}">View Finished Job</a>`;
+                jobAction = `<a class="btn btn-feedback next-action" href="{{ request.script_root }}/?job=${encodeURIComponent(job.job_id)}">View Finished Job</a>`;
                 if (fb.status === 'none') {
-                    jobAction += `<a class="btn btn-feedback" href="/feedback/${encodeURIComponent(job.job_id)}">Submit Feedback</a>`;
+                    jobAction += `<a class="btn btn-feedback" href="{{ request.script_root }}/feedback/${encodeURIComponent(job.job_id)}">Submit Feedback</a>`;
                 } else if (fb.status === 'in_progress') {
-                    jobAction += `<a class="btn btn-feedback" href="/feedback/${encodeURIComponent(job.job_id)}">Continue Feedback</a>`;
+                    jobAction += `<a class="btn btn-feedback" href="{{ request.script_root }}/feedback/${encodeURIComponent(job.job_id)}">Continue Feedback</a>`;
                 } else if (fb.status === 'submitted' && fb.issue_url) {
                     jobAction += `<a class="btn btn-feedback submitted" href="${escHtml(fb.issue_url)}" target="_blank" rel="noopener">View Issue &rarr;</a>`;
                 }
@@ -291,7 +291,7 @@
             button.disabled = true;
             button.textContent = 'Deleting…';
             try {
-                const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {method: 'DELETE'});
+                const response = await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(jobId)}`, {method: 'DELETE'});
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'The job could not be deleted.');
                 const row = button.closest('[data-job-row]');
@@ -312,7 +312,7 @@
             if (button) deleteJob(button);
         });
 
-        fetch('/api/history')
+        fetch('{{ request.script_root }}/api/history')
             .then(r => r.json())
             .then(jobs => {
                 const list = document.getElementById('list');

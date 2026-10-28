@@ -258,7 +258,7 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
-    <link rel="stylesheet" href="/static/ui.css">
+    <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
 </head>
 <body>
     <div class="container">
@@ -267,7 +267,7 @@
                 <h1 id="title">Feedback</h1>
                 <div class="sub" id="subTitle">job {{ job_id }}</div>
             </div>
-            <a href="/history">&larr; History</a>
+            <a href="{{ request.script_root }}/history">&larr; History</a>
         </header>
 
         <div id="submittedBanner" class="submitted-banner" style="display:none;">
@@ -397,7 +397,7 @@
         async function startSession() {
             clearError();
             try {
-                const r = await fetch(`/api/feedback/${encodeURIComponent(JOB_ID)}/start`, { method: 'POST' });
+                const r = await fetch(`{{ request.script_root }}/api/feedback/${encodeURIComponent(JOB_ID)}/start`, { method: 'POST' });
                 const data = await r.json();
                 if (data.error) { showError(data.error); return; }
                 sessionId = data.session_id;
@@ -460,7 +460,7 @@
             setSending(true);
 
             try {
-                const r = await fetch(`/api/feedback/${encodeURIComponent(sessionId)}/message`, {
+                const r = await fetch(`{{ request.script_root }}/api/feedback/${encodeURIComponent(sessionId)}/message`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ text }),
@@ -494,7 +494,7 @@
             btn.textContent = 'Submitting…';
             clearError();
             try {
-                const r = await fetch(`/api/feedback/${encodeURIComponent(sessionId)}/submit`, {
+                const r = await fetch(`{{ request.script_root }}/api/feedback/${encodeURIComponent(sessionId)}/submit`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ summary: body, severity, title }),

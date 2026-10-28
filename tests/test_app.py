@@ -85,6 +85,40 @@ def test_youtube_url_validation_rejects_lookalike_hosts(app_module):
     assert not app_module._is_youtube_url("https://example.com/?next=youtube.com")
 
 
+@pytest.mark.parametrize("prefix", ["", "/sermon"])
+def test_dual_mount_pages_api_and_media(client, app_module, monkeypatch, prefix):
+    monkeypatch.setattr(app_module.db, "get_job", lambda _id: {"job_id": "example", "review": {"ready": True}})
+    for page in ("/", "/history", "/feedback/example"):
+        response = client.get(prefix + page)
+        assert response.status_code == 200
+        html = response.get_data(as_text=True)
+        assert f'href="{prefix}/static/ui.css"' in html
+        assert f"{prefix}/api/" in html
+        if prefix:
+            assert 'href="/api/' not in html
+            assert 'href="/history' not in html
+            assert "fetch('/api/" not in html
+            assert "fetch(`/api/" not in html
+    assert client.get(prefix + "/static/ui.css").status_code == 200
+    assert client.get(prefix + "/api/history").status_code == 200
+    assert client.get(prefix + "/api/health").status_code in {200, 503}
+    assert client.post(prefix + "/api/analyze", json={}).status_code == 400
+
+    monkeypatch.setattr(app_module.db, "get_job", lambda _id: {"review": {"ready": True}})
+    monkeypatch.setattr(app_module.db, "get_metadata", lambda _id: {"ready": True})
+    monkeypatch.setattr(app_module, "create_teaser_preview", lambda *_args: None)
+    response = client.post(prefix + "/api/jobs/example/preview-teaser", json={})
+    assert response.get_json()["url"] == prefix + "/api/jobs/example/teaser-preview-audio"
+
+    audio = os.path.join(app_module.config.OUTPUT_DIR, "proxy-test.mp3")
+    with open(audio, "wb") as stream:
+        stream.write(b"test audio")
+    response = client.get(prefix + "/api/download/proxy-test.mp3?preview=1",
+                          headers={"Range": "bytes=0-3"})
+    assert response.status_code == 206
+    assert response.data == b"test"
+
+
 @pytest.mark.parametrize(
     ("value", "expected"),
     [(True, True), (False, False), ("true", True), ("false", False), (1, True), (0, False)],

@@ -164,6 +164,39 @@ it at one worker: processing currently uses in-process background threads and
 SQLite job reconciliation. Place an authenticating reverse proxy in front of
 the app before exposing it outside a trusted private network.
 
+### Additional nginx access at `https://home.grace/sermon/`
+
+The app serves both `/` and `/sermon/` using Werkzeug's
+[application dispatcher](https://werkzeug.palletsprojects.com/en/stable/middleware/dispatcher/).
+Navigation, API requests, previews, and downloads follow the path used to open
+the app. Keep the existing service bound to `0.0.0.0:5003` for direct LAN access.
+
+Install `deploy/nginx-home.grace.conf` as
+`/etc/nginx/snippets/sermon-broadcaster.conf` and add this line **inside the
+existing TLS server block** for `home.grace`:
+
+```nginx
+include /etc/nginx/snippets/sermon-broadcaster.conf;
+```
+
+Deploy the updated `app.py` and all three templates, then restart
+`sermon-broadcaster`. Run `sudo nginx -t` before `sudo systemctl reload nginx`.
+The proxy preserves `/sermon` in upstream requests; do not add a trailing slash
+to `proxy_pass`. `/sermon` redirects to `/sermon/`, preserving query parameters.
+The snippet allows 5 GB uploads with 15-minute upload and upstream timeouts.
+If `MAX_UPLOAD_GB` is increased, also increase nginx's `client_max_body_size`.
+
+Verify the home page, history, CSS, uploads, review audio seeking, previews, and
+downloads through both HTTPS and `http://<vm-ip>:5003/`. Existing nginx routes,
+TLS certificates, and the port 5003 listener do not need changes.
+
+`deploy/install-sermon-proxy.sh` installs a prepared staging directory containing
+`original/` and `updated/` app files, `original-home.grace`,
+`updated-home.grace`, and the nginx snippet. It checks for deployment drift and
+active processing jobs, saves a backup, validates nginx, restarts the app, and
+checks both access paths. It restores the backup if installation fails. Run it
+when no one is submitting or editing jobs, because the app briefly restarts.
+
 ### Periodic cleanup (cron)
 
 Install the supplied cron definition:

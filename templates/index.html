@@ -134,7 +134,7 @@
             header { align-items: flex-start; }
         }
     </style>
-    <link rel="stylesheet" href="/static/ui.css">
+    <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
 </head>
 <body>
 <div class="shell">
@@ -144,8 +144,8 @@
             <p>Choose the message. We’ll handle the broadcast edit.</p>
         </div>
         <nav class="header-actions" aria-label="Broadcast actions">
-            <a class="hidden" id="newSessionLink" href="/">New session</a>
-            <a href="/history">Job history &rarr;</a>
+            <a class="hidden" id="newSessionLink" href="{{ request.script_root }}/">New session</a>
+            <a href="{{ request.script_root }}/history">Job history &rarr;</a>
         </nav>
     </header>
 
@@ -299,7 +299,7 @@
         <p class="panel-intro" id="finishSummary">The selected sermon and teaser have been assembled and checked.</p>
         <div class="metrics" id="finishMetrics"></div>
         <div id="finishedPlayers"></div><div class="finish-actions" id="downloadButtons"></div>
-        <button class="secondary" style="margin-top:1rem" onclick="window.location.href='/'">Start another broadcast</button>
+        <button class="secondary" style="margin-top:1rem" onclick="window.location.href='{{ request.script_root }}/'">Start another broadcast</button>
     </section>
 </div>
 
@@ -411,12 +411,12 @@
             };
             if (file) {
                 const form = new FormData(); form.append('file', file); Object.entries(values).forEach(([k,v]) => form.append(k, String(v)));
-                response = await fetch('/api/analyze', { method: 'POST', body: form });
+                response = await fetch('{{ request.script_root }}/api/analyze', { method: 'POST', body: form });
             } else {
-                response = await fetch('/api/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({url, ...values}) });
+                response = await fetch('{{ request.script_root }}/api/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({url, ...values}) });
             }
             const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Analysis could not be started.');
-            state.jobId = data.job_id; $('newSessionLink').classList.remove('hidden'); history.replaceState(null, '', `/?job=${encodeURIComponent(state.jobId)}`); pollJob();
+            state.jobId = data.job_id; $('newSessionLink').classList.remove('hidden'); history.replaceState(null, '', `{{ request.script_root }}/?job=${encodeURIComponent(state.jobId)}`); pollJob();
         } catch (error) {
             $('sourcePanel').classList.remove('hidden'); syncAnalyzeAvailability(); setStatus('Could not start analysis', 'Error', 'error'); $('statusLog').textContent = error.message;
         }
@@ -425,7 +425,7 @@
     async function pollJob() {
         clearTimeout(state.poll); if (!state.jobId) return;
         try {
-            const response = await fetch(`/api/status/${encodeURIComponent(state.jobId)}`); const job = await response.json();
+            const response = await fetch(`{{ request.script_root }}/api/status/${encodeURIComponent(state.jobId)}`); const job = await response.json();
             if (!response.ok) throw new Error(job.error || 'Job not found'); renderLog(job.messages);
             const stage = {queued:0, analyzing:1, running:1, awaiting_review:2, rendering:3, complete:4}[job.status] ?? 0;
             document.querySelectorAll('#processingStages li').forEach((el,i) => { el.classList.toggle('current', i === stage); el.classList.toggle('done', i < stage); });
@@ -472,9 +472,9 @@
             ? 'I checked the sermon opening, ending, edits, and teaser.'
             : 'I checked the sermon opening, ending, and edits.';
         $('teaserMarkers').classList.toggle('hidden', !showTeaserMarkers); $('previewTeaserBtn').classList.toggle('hidden', !showTeaserMarkers); $('previewIntroBtn').classList.toggle('hidden', !showTeaserMarkers);
-        $('sourceAudio').src = `/api/jobs/${encodeURIComponent(state.jobId)}/audio`; $('totalTime').textContent = fmt(job.review.audio_duration);
+        $('sourceAudio').src = `{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/audio`; $('totalTime').textContent = fmt(job.review.audio_duration);
         const [transcriptResponse, waveformResponse] = await Promise.all([
-            fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/transcript`), fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/waveform`)
+            fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/transcript`), fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/waveform`)
         ]);
         state.transcript = await readJsonResponse(transcriptResponse, 'Transcript');
         state.waveform = await readJsonResponse(waveformResponse, 'Waveform');
@@ -589,15 +589,15 @@
         const button=$('applyCutBtn'); const cutStart=state.cut.start; const cutEnd=state.cut.end;
         state.editBusy=true; $('editorPanel').inert=true; syncRenderAvailability(); button.disabled=true; $('undoCutBtn').disabled=true; button.textContent='Cutting…'; $('sourceAudio').pause();
         try {
-            const response=await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/cut`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selections:selectionPayload(),cut_start:cutStart,cut_end:cutEnd})});
+            const response=await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/cut`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selections:selectionPayload(),cut_start:cutStart,cut_end:cutEnd})});
             const data=await response.json(); if(!response.ok) throw new Error(data.error||'The cut could not be applied.');
             state.review=data.review; state.waveform=data.waveform;
-            const transcriptResponse=await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/transcript?v=${Date.now()}`);
+            const transcriptResponse=await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/transcript?v=${Date.now()}`);
             state.transcript=await readJsonResponse(transcriptResponse,'Transcript');
             state.markers={sermon_start:Number(data.review.sermon_start),sermon_end:Number(data.review.sermon_end),teaser_start:data.review.teaser_start==null?null:Number(data.review.teaser_start),teaser_end:data.review.teaser_end==null?null:Number(data.review.teaser_end)};
             state.manualTeaser=Boolean(data.review.manual_teaser); state.cut={enabled:false,start:null,end:null};
             $('manualTeaserEditorCheckbox').checked=state.manualTeaser; $('reviewConfirmed').checked=false;
-            const audio=$('sourceAudio'); audio.src=`/api/jobs/${encodeURIComponent(state.jobId)}/audio?v=${Date.now()}`; audio.load();
+            const audio=$('sourceAudio'); audio.src=`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/audio?v=${Date.now()}`; audio.load();
             audio.addEventListener('loadedmetadata',()=>{ audio.currentTime=Math.min(cutStart,state.review.audio_duration); },{once:true});
             $('totalTime').textContent=fmt(state.review.audio_duration); syncManualTeaserEditor();
         } catch(error) { alert(error.message); updateMarkers(); }
@@ -634,10 +634,10 @@
     $('undoCutBtn').onclick = async () => {
         state.editBusy=true; $('editorPanel').inert=true; syncRenderAvailability(); $('undoCutBtn').disabled = true; $('applyCutBtn').disabled = true; $('sourceAudio').pause();
         try {
-            const response = await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/undo-cut`, {method:'POST'});
+            const response = await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/undo-cut`, {method:'POST'});
             const data = await readJsonResponse(response, 'Undo');
             await loadEditor({review:data.review});
-            $('sourceAudio').src = `/api/jobs/${encodeURIComponent(state.jobId)}/audio?v=${Date.now()}`;
+            $('sourceAudio').src = `{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/audio?v=${Date.now()}`;
         } catch(error) { alert(error.message); }
         finally { state.editBusy=false; $('editorPanel').inert=false; updateMarkers(); }
     };
@@ -694,7 +694,7 @@
     $('previewStartBtn').onclick=()=>playSource(state.markers.sermon_start-3,state.markers.sermon_start+12);
     $('previewEndBtn').onclick=()=>playSource(state.markers.sermon_end-10,state.markers.sermon_end+3);
     $('previewTeaserBtn').onclick=()=>{ if(state.markers.teaser_start!=null&&state.markers.teaser_end!=null) playSource(state.markers.teaser_start,state.markers.teaser_end); };
-    $('previewIntroBtn').onclick=async()=>{ const button=$('previewIntroBtn'); button.disabled=true; button.textContent='Building preview…'; try { const response=await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/preview-teaser`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(!response.ok) throw new Error(data.error); const audio=$('previewAudio'); audio.src=`${data.url}?v=${Date.now()}`; audio.classList.remove('hidden'); await audio.play(); } catch(error){ alert(error.message); } finally { button.disabled=false; button.textContent='Preview teaser in intro'; } };
+    $('previewIntroBtn').onclick=async()=>{ const button=$('previewIntroBtn'); button.disabled=true; button.textContent='Building preview…'; try { const response=await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/preview-teaser`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(!response.ok) throw new Error(data.error); const audio=$('previewAudio'); audio.src=`${data.url}?v=${Date.now()}`; audio.classList.remove('hidden'); await audio.play(); } catch(error){ alert(error.message); } finally { button.disabled=false; button.textContent='Preview teaser in intro'; } };
 
     function schedulePreflight(){ ++preflightSequence; state.preflightReady=false; syncRenderAvailability(); clearTimeout(state.preflightTimer); state.preflightTimer=setTimeout(runPreflight,250); }
     function syncRenderAvailability(){ $('renderBtn').disabled = !(!state.editBusy && state.preflightReady && $('reviewConfirmed').checked); }
@@ -703,7 +703,7 @@
     async function runPreflight(){
         const sequence=++preflightSequence;
         if(!state.jobId||!state.review) return;
-        try { const response=await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/preflight`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(sequence!==preflightSequence)return; if(!response.ok) throw new Error(data.error);
+        try { const response=await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/preflight`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(sequence!==preflightSequence)return; if(!response.ok) throw new Error(data.error);
             $('selectedDuration').textContent=fmt(data.selected_duration); $('targetSermonDuration').textContent=fmt(data.sermon_target_seconds); const diff=data.difference_seconds; $('differenceDuration').textContent=`${diff>=0?'+':'−'}${fmt(Math.abs(diff))}`; $('teaserDuration').textContent=data.teaser_duration==null?(state.review.include_dynamic?'AI after edit':'Not needed'):`${data.teaser_duration.toFixed(1)}s / ${state.review.teaser_window_seconds.toFixed(0)}s`; $('editCount').textContent=String(state.review.edit_count||0);
             $('fitExplanation').textContent = Math.abs(diff)<0.5 ? 'Your selection matches the available time.' : `Your selection is ${fmt(Math.abs(diff))} too ${diff>0?'long':'short'}.`;
             const bumpers = state.review.bumper_durations || {};
@@ -712,13 +712,13 @@
         } catch(error){ if(sequence!==preflightSequence)return; $('preflightNotices').innerHTML=`<div class="notice error">${esc(error.message)}</div>`; state.preflightReady=false; syncRenderAvailability(); }
     }
 
-    $('renderBtn').onclick=async()=>{ $('renderBtn').disabled=true; try { const response=await fetch(`/api/jobs/${encodeURIComponent(state.jobId)}/render`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(!response.ok) throw new Error(data.error); $('editorPanel').classList.add('hidden'); setStatus('Creating the finished broadcast','Rendering'); pollJob(); } catch(error){ alert(error.message); runPreflight(); } };
+    $('renderBtn').onclick=async()=>{ $('renderBtn').disabled=true; try { const response=await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(state.jobId)}/render`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selectionPayload())}); const data=await response.json(); if(!response.ok) throw new Error(data.error); $('editorPanel').classList.add('hidden'); setStatus('Creating the finished broadcast','Rendering'); pollJob(); } catch(error){ alert(error.message); runPreflight(); } };
 
     function showFinished(job){
         clearTimeout(state.poll); $('sourcePanel').classList.add('hidden'); $('statusPanel').classList.add('hidden'); $('editorPanel').classList.add('hidden'); $('finishPanel').classList.remove('hidden'); setStep('Finish');
         const result=job.result||{}; const processing=result.processing||{}; $('finishMetrics').innerHTML=`<div class="metric"><div class="metric-label">Final broadcast</div><div class="metric-value">${fmt(result.broadcast_duration)}</div></div><div class="metric"><div class="metric-label">Selected sermon</div><div class="metric-value">${fmt(processing.original_duration)}</div></div><div class="metric"><div class="metric-label">Pause adjustment</div><div class="metric-value">${Number(processing.silence_adjustment||0).toFixed(1)}s</div></div><div class="metric"><div class="metric-label">Tempo</div><div class="metric-value">${Number(processing.tempo_factor||1).toFixed(3)}×</div></div>`;
-        $('finishedPlayers').innerHTML = (result.outputs||[]).map(output => `<div class="output-preview"><h3>${esc(output.variant === 'stock' ? 'Stock-teaser broadcast' : output.variant === 'dynamic' ? 'Selected-teaser broadcast' : 'Sermon audio')}</h3><audio controls preload="metadata" aria-label="Listen to ${esc(output.variant)}" src="/api/download/${encodeURIComponent(output.filename)}?preview=1"></audio></div>`).join('');
-        const labels={dynamic:'Download broadcast with selected teaser',stock:'Download stock-teaser broadcast','sermon-only':'Download sermon'}; $('downloadButtons').innerHTML=(result.outputs||[]).map(output=>`<a class="download" href="/api/download/${encodeURIComponent(output.filename)}">${esc(labels[output.variant]||'Download MP3')}</a>`).join('')+`<a class="secondary" style="text-align:center;text-decoration:none" href="/feedback/${encodeURIComponent(state.jobId)}">Submit feedback</a>`;
+        $('finishedPlayers').innerHTML = (result.outputs||[]).map(output => `<div class="output-preview"><h3>${esc(output.variant === 'stock' ? 'Stock-teaser broadcast' : output.variant === 'dynamic' ? 'Selected-teaser broadcast' : 'Sermon audio')}</h3><audio controls preload="metadata" aria-label="Listen to ${esc(output.variant)}" src="{{ request.script_root }}/api/download/${encodeURIComponent(output.filename)}?preview=1"></audio></div>`).join('');
+        const labels={dynamic:'Download broadcast with selected teaser',stock:'Download stock-teaser broadcast','sermon-only':'Download sermon'}; $('downloadButtons').innerHTML=(result.outputs||[]).map(output=>`<a class="download" href="{{ request.script_root }}/api/download/${encodeURIComponent(output.filename)}">${esc(labels[output.variant]||'Download MP3')}</a>`).join('')+`<a class="secondary" style="text-align:center;text-decoration:none" href="{{ request.script_root }}/feedback/${encodeURIComponent(state.jobId)}">Submit feedback</a>`;
     }
 
     (function restore(){ const jobId=new URLSearchParams(location.search).get('job'); if(jobId){ state.jobId=jobId; $('newSessionLink').classList.remove('hidden'); $('sourcePanel').classList.add('hidden'); setStatus('Restoring job','Loading'); pollJob(); } })();

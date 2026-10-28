@@ -10,7 +10,8 @@ import threading
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask import Flask, render_template, request, jsonify, send_from_directory, url_for
+from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.utils import secure_filename
 
 import config
@@ -40,6 +41,9 @@ logger = logging.getLogger(__name__)
 
 # ── Flask App ────────────────────────────────────────────────────────
 app = Flask(__name__)
+# Mount the same app at both paths; keep direct LAN access on port 5003.
+# nginx must preserve /sermon in the upstream request URI.
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/sermon": app.wsgi_app})
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_GB * 1024 * 1024 * 1024
 
 # Upload directory
@@ -539,7 +543,7 @@ def review_teaser_preview(job_id):
         return jsonify({"error": "Review job not found"}), 404
     try:
         create_teaser_preview(job_id, metadata, request.get_json() or {})
-        return jsonify({"url": f"/api/jobs/{job_id}/teaser-preview-audio"})
+        return jsonify({"url": url_for("review_teaser_preview_audio", job_id=job_id)})
     except (ValueError, RuntimeError, OSError) as exc:
         return jsonify({"error": str(exc)}), 400
 
