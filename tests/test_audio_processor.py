@@ -7,8 +7,14 @@ import soundfile as sf
 from pipeline import audio_processor
 
 
-@pytest.mark.parametrize(("duration", "factor"), [(1100, 1.10), (1150, 1.15), (1200, 1.15)])
-def test_long_sermon_uses_more_speedup_but_respects_limit(monkeypatch, tmp_path, duration, factor):
+@pytest.mark.parametrize(
+    ("duration", "factor"),
+    [(1200, 1.20), (1300, 1.30), (1400, 1.30),
+     (900, 0.90), (700, 0.70), (600, 0.70)],
+)
+def test_sermon_uses_expanded_tempo_range_but_respects_limits(
+    monkeypatch, tmp_path, duration, factor
+):
     source = str(tmp_path / "sermon.wav")
     durations = {source: float(duration)}
     monkeypatch.setattr(audio_processor, "get_audio_duration", lambda path: durations[path])
@@ -27,6 +33,8 @@ def test_long_sermon_uses_more_speedup_but_respects_limit(monkeypatch, tmp_path,
         durations[output] = durations[path]
 
     monkeypatch.setattr(audio_processor, "trim_silences", trim)
+    monkeypatch.setattr(audio_processor, "expand_silences",
+                        lambda path, pauses, amount, output: (path, 0.0))
     monkeypatch.setattr(audio_processor, "adjust_tempo", tempo)
     monkeypatch.setattr(audio_processor, "encode_final", encode)
     result = audio_processor.fit_to_duration(source, "16:40", str(tmp_path / "out.mp3"))
@@ -116,9 +124,9 @@ def test_expansion_caps_insertions_and_resulting_pauses(tmp_path):
         {"start": 3.0, "end": 4.6, "duration": 1.6},
     ]
     _, added = audio_processor.expand_silences(str(source), pauses, 10, str(output))
-    # Short pause receives 0.5s; 1.3s pause gets only the room left below
-    # the 1.5s cap after maximum slowdown. Already-long pause is untouched.
-    expected = 0.5 + (1.5 * audio_processor.config.MAX_SLOWDOWN - 1.3)
+    # Short pause receives 0.5s. At 0.70x, the longer pauses already exceed
+    # the 1.5s final cap, so neither receives additional silence.
+    expected = 0.5
     assert abs(added - expected) < 1e-9
     assert abs(sf.info(output).duration - (5 + expected)) < 0.002
 

@@ -118,7 +118,7 @@ def test_apply_working_cut_splices_audio_and_remaps_editor_state(tmp_path, monke
         review_workflow.undo_working_cut(job_id, restored["metadata"])
 
 
-@pytest.mark.parametrize(("duration", "warns"), [(1100, False), (1150, False), (1151, True)])
+@pytest.mark.parametrize(("duration", "warns"), [(1200, False), (1300, False), (1301, True)])
 def test_preflight_uses_relaxed_speedup_limit(duration, warns):
     review = {
         "audio_duration": 2000.0,
@@ -147,8 +147,8 @@ def test_preflight_accepts_exact_target():
     assert result["difference_seconds"] == 0.0
 
 
-@pytest.mark.parametrize(("shortfall", "ready"), [(184, True), (300, True), (301, False)])
-def test_preflight_shortfall_limit(shortfall, ready):
+@pytest.mark.parametrize("shortfall", [184, 300, 301, 600, 1200])
+def test_preflight_allows_shortfalls_without_fixed_cutoff(shortfall):
     review = {
         "audio_duration": 2000.0,
         "sermon_target_seconds": 1638.0,
@@ -157,8 +157,9 @@ def test_preflight_shortfall_limit(shortfall, ready):
     result = review_workflow.build_preflight(
         review, {"sermon_start": 0.0, "sermon_end": 1638.0 - shortfall}
     )
-    assert result["ready"] is ready
-    assert bool(result["blockers"]) is not ready
+    assert result["ready"] is True
+    assert result["blockers"] == []
+    assert result["warnings"]
 
 
 def test_manual_full_source_uses_decoded_audio_duration():

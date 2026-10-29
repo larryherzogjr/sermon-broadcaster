@@ -90,8 +90,8 @@ MAX_EXPANDED_PAUSE_MS = 1500      # Maximum resulting expanded pause, after slow
 PREFERRED_SLOWDOWN = 0.96         # Aim for at most 4% slowdown before adding pauses
 
 # Tempo adjustment limits
-MAX_SPEEDUP = 1.15   # Allow up to 15% speedup after trimming long pauses
-MAX_SLOWDOWN = 0.93  # Don't slow down more than 7%
+MAX_SPEEDUP = 1.30   # Allow up to 30% speedup after trimming long pauses
+MAX_SLOWDOWN = 0.70  # Allow up to 30% slowdown when needed
 
 # Paths
 WORK_DIR = os.path.join(os.path.dirname(__file__), "work")
@@ -114,9 +114,8 @@ HYMN_MODEL_PATH = os.getenv(
     "HYMN_MODEL_PATH", os.path.join(STATE_DIR, "models", "yamnet.onnx")
 )
 
-# Human-review guardrails. Allow shortfall experiments up to 5:00; rendering
-# still enforces the pause, tempo, and final-duration limits.
-MAX_AUTOMATIC_SHORTFALL_SECONDS = 300
+# Rendering enforces pause, tempo, and final-duration limits; preflight does
+# not impose a fixed cutoff on how short a sermon selection may be.
 FINAL_DURATION_TOLERANCE_SECONDS = 2.0
 
 # Feedback / GitHub issue submission

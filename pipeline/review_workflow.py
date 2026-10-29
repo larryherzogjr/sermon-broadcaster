@@ -578,15 +578,10 @@ def build_preflight(review: dict, selections: dict) -> dict:
     blockers = []
     warnings = []
 
-    if difference < -config.MAX_AUTOMATIC_SHORTFALL_SECONDS:
-        blockers.append(
-            f"The sermon selection is {format_duration(abs(difference))} shorter than "
-            "the available broadcast time. Extend the selection rather than stretching it."
-        )
-    elif difference < -5:
+    if difference < -5:
         warnings.append(
             f"The selection is {format_duration(abs(difference))} short; pauses and tempo "
-            "will be adjusted conservatively."
+            "will be adjusted within the configured limits."
         )
     elif difference > 0 and selected_duration / target > config.MAX_SPEEDUP:
         warnings.append(
