@@ -16,7 +16,7 @@ from werkzeug.utils import secure_filename
 
 import config
 from pipeline import db
-from pipeline import feedback
+from pipeline import bumpers, feedback
 from pipeline.job_cleanup import cleanup_job_files
 from pipeline.time_utils import local_now
 from pipeline.review_workflow import (
@@ -136,7 +136,7 @@ def _is_youtube_url(value):
 def _validate_processing_requirements(target_duration, include_dynamic,
                                       include_stock, sermon_only,
                                       manual_selection=False,
-                                      manual_teaser=False):
+                                      manual_teaser=False, bumper_profile=None):
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg is not installed or is not available on PATH")
 
@@ -156,7 +156,7 @@ def _validate_processing_requirements(target_duration, include_dynamic,
 
     # This also validates ffprobe, required bumper files, their durations, and
     # the relationship between the requested target and the installed bumpers.
-    sermon_target_seconds(target_duration, include_dynamic, include_stock)
+    sermon_target_seconds(target_duration, include_dynamic, include_stock, bumper_profile)
 
 
 # ── Job Handle ───────────────────────────────────────────────────────
@@ -167,10 +167,11 @@ class Job:
     def __init__(self, job_id, target_duration, source, source_type,
                  include_bumpers_dynamic=False, include_bumpers_stock=False,
                  sermon_only=False, manual_selection=False, manual_teaser=False,
-                 youtube_url=None, local_file=None):
+                 youtube_url=None, local_file=None, bumper_profile=None):
         self.job_id = job_id
         self.youtube_url = youtube_url
         self.local_file = local_file
+        self.bumper_profile = bumper_profile
         self.target_duration = target_duration
         self.include_bumpers_dynamic = include_bumpers_dynamic
         self.include_bumpers_stock = include_bumpers_stock
@@ -217,6 +218,7 @@ def _run_analysis(job: Job):
             manual_selection=job.manual_selection,
             manual_teaser=job.manual_teaser,
             status_callback=job.update_status,
+            bumper_profile=job.bumper_profile,
         )
         if _job_was_deleted(job.job_id):
             raise JobCancelled(f"Job {job.job_id} was deleted")
@@ -278,9 +280,35 @@ def index():
     return render_template(
         "index.html",
         default_duration=config.DEFAULT_TARGET_DURATION,
+        speakers=bumpers.speakers(),
         default_broadcast_duration=config.DEFAULT_BROADCAST_DURATION,
         stock_available=os.path.isfile(os.path.join(config.ASSETS_DIR, "intro_stock.mp3")),
     )
+
+
+@app.post("/api/preachers/preview")
+@app.post("/api/preachers")
+def preacher_announcement():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Provide a preacher name."), 400
+    preview = request.path.endswith("/preview")
+    action = bumpers.preview_speaker if preview else bumpers.save_speaker
+    try:
+        entry = action(data.get("name"), data.get("spoken_name"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except (RuntimeError, OSError) as exc:
+        return jsonify(error=str(exc)), 503
+    return jsonify(**entry, url=url_for("preacher_audio", clip_id=entry["clip"]))
+
+
+@app.get("/api/preachers/audio/<clip_id>")
+def preacher_audio(clip_id):
+    path = bumpers.preview_file(clip_id)
+    if path is None:
+        return jsonify(error="Announcement not found."), 404
+    return send_from_directory(path.parent, path.name, mimetype="audio/wav", conditional=True)
 
 
 @app.route("/api/health")
@@ -289,6 +317,7 @@ def health():
     checks = {
         "ffmpeg": bool(shutil.which("ffmpeg")),
         "ffprobe": bool(shutil.which("ffprobe")),
+        "st_lukes_theme": os.path.isfile(config.BROADCAST_THEME_PATH),
         "intro": os.path.isfile(config.INTRO_PATH),
         "outro": os.path.isfile(config.OUTRO_PATH),
         "anthropic_key": bool(config.ANTHROPIC_API_KEY),
@@ -301,7 +330,7 @@ def health():
         "stock_intro": os.path.isfile(os.path.join(config.ASSETS_DIR, "intro_stock.mp3")),
     }
     required = (
-        checks["ffmpeg"], checks["ffprobe"], checks["intro"], checks["outro"],
+        checks["ffmpeg"], checks["ffprobe"], checks["intro"], checks["outro"], checks["st_lukes_theme"],
         checks["anthropic_key"], checks["transcription_configured"],
     )
     ready = all(required)
@@ -317,6 +346,7 @@ def start_processing():
     local_file = None
     try:
         if request.content_type and "multipart" in request.content_type:
+            data = request.form
             file = request.files.get("file")
             youtube_url = str(request.form.get("url", "") or "").strip()
             include_dynamic = _as_bool(request.form.get("include_bumpers_dynamic"), False)
@@ -338,6 +368,8 @@ def start_processing():
             if _as_bool(data.get("include_bumpers"), False) and not (include_dynamic or include_stock):
                 include_dynamic = True
             target_value = data.get("target_duration")
+        # Clients predating the new bumpers still select the original audio.
+        legacy = _as_bool(data.get("use_legacy_bumpers"), True)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -368,11 +400,14 @@ def start_processing():
 
     try:
         parse_duration(target_duration)
+        if include_stock and not legacy:
+            raise ValueError("Select Use legacy intro/outro for the pre-mixed stock teaser.")
+        profile = bumpers.prepare_bumpers(data.get("preacher_id")) if any_bumpers and not legacy else None
         _validate_processing_requirements(
             target_duration, include_dynamic, include_stock, sermon_only,
-            manual_selection, manual_teaser,
+            manual_selection, manual_teaser, profile,
         )
-    except (ValueError, RuntimeError) as exc:
+    except (ValueError, RuntimeError, OSError) as exc:
         return jsonify({"error": str(exc)}), 400
 
     job_id = local_now().strftime("%Y%m%d_%H%M%S_%f")
@@ -395,7 +430,7 @@ def start_processing():
               manual_selection=manual_selection,
               manual_teaser=manual_teaser,
               youtube_url=None if local_file else youtube_url,
-              local_file=local_file)
+              local_file=local_file, bumper_profile=profile)
 
     thread = threading.Thread(target=_run_analysis, args=(job,), daemon=True)
     thread.start()

@@ -26,20 +26,14 @@ DUCK_FADE_DURATION = 0.5  # fade down/up over 500ms
 
 def _load_as_mono(filepath: str, target_sr: int = 44100) -> tuple:
     """Load an audio file as mono at the target sample rate."""
-    # First convert to WAV at target sample rate using ffmpeg
-    temp_wav = filepath + ".tmp.wav"
     cmd = [
-        "ffmpeg", "-y", "-i", filepath,
-        "-ar", str(target_sr), "-ac", "1",
-        "-acodec", "pcm_s16le", temp_wav,
+        "ffmpeg", "-v", "error", "-i", filepath, "-ar", str(target_sr),
+        "-ac", "1", "-f", "s16le", "-",
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"Failed to convert {filepath}: {result.stderr}")
-
-    data, sr = sf.read(temp_wav, dtype="float64")
-    os.remove(temp_wav)
-    return data, sr
+    result = subprocess.run(cmd, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"Failed to convert {filepath}: {result.stderr.decode(errors='replace')}")
+    return np.frombuffer(result.stdout, dtype="<i2").astype("float64") / 32768, target_sr
 
 
 def mix_teaser_into_intro(intro_path: str, teaser_audio: np.ndarray,
@@ -128,7 +122,7 @@ def assemble_broadcast(intro_path: str, sermon_path: str, outro_path: str,
     if status_callback:
         status_callback("Assembling final broadcast: intro + sermon + outro...")
 
-    work_dir = os.path.dirname(intro_path)
+    work_dir = os.path.dirname(sermon_path)
 
     # Convert all three pieces to identical WAV format (44100 Hz, mono, PCM16)
     # so ffmpeg concat demuxer can join them cleanly

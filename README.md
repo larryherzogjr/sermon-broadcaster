@@ -29,7 +29,7 @@ Built for [Grace Free Lutheran Church](https://gracefree.com/) to streamline wee
 - **Two bumper variants** (selectable independently or together):
   - **Dynamic teaser:** Claude selects a compelling 12-22 second clip from the sermon, extracted and mixed into the intro
   - **Stock teaser:** Pre-mixed evergreen intro file used as-is
-  - Stock mode is enabled only when `assets/intro_stock.mp3` is installed
+  - Stock mode uses the legacy recordings and is enabled only when `assets/intro_stock.mp3` is installed
 - **Selectable transcription:** OpenAI Whisper API, a local HTTP service, or faster-whisper
 - **Production deployment** with single-worker Gunicorn and systemd
 
@@ -105,6 +105,27 @@ cp .env.example .env
 
 When both bumper variants are requested, their intro-plus-outro durations must
 match so both finished files can satisfy the same broadcast target.
+
+### Broadcast intro and outro
+
+New broadcasts use Kevin Kwan and the Christ & St. Luke’s Festival Brass playing
+“Lift High the Cross,” arranged by Carolyn Hamlin and Richard A. Nichols.
+The intro opens on the first brass refrain at 0:40.63. The outro uses the final
+refrain at 3:06.20 and brings the brass back up after the blessing.
+The church granted permission for this use. [Source recording](https://www.youtube.com/watch?v=lovEkx76VvQ).
+
+The bundled welcome, default preacher announcement and closing use the Ordinary
+Means Radio essays voice, Roger. Select a preacher when starting a broadcast.
+**Add preacher** lets you generate and hear the full line, adjust its pronunciation,
+and **Save and select** it for future broadcasts. Set `ELEVENLABS_API_KEY` on the
+server to generate new lines. The bundled Pastor Dennis Norby clips and saved
+announcements can be used offline. The full mix is timed to the selected
+announcement, including the 12–35 second window for the sermon excerpt.
+
+**Use legacy intro/outro** selects the original bumper files. The optional
+pre-mixed stock teaser also uses this setting. Reopened reviews retain their
+original bumper selection. Keep `state/preachers`, `state/narration`, and
+`state/bumper_mixes` with the job database when moving the installation.
 
 ### Hymn detector setup
 

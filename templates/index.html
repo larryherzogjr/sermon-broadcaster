@@ -29,7 +29,11 @@
             font-family: Georgia, 'Times New Roman', serif;
             line-height: 1.5;
         }
-        button, input { font: inherit; }
+        button, input, select { font: inherit; }
+        #preacherControls { margin: .7rem 0 1rem; }
+        #addPreacher { margin-top: .5rem; }
+        #addPreacher summary { cursor: pointer; }
+        #addPreacher button { margin-top: .6rem; }
         .mono, label, button, .badge, .time, .step, .metric-label {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
@@ -176,8 +180,25 @@
             <fieldset class="setup-section">
                 <legend>3. Broadcast versions</legend>
                 <label class="choice"><input type="checkbox" id="dynamicCheckbox" checked><span><strong>Broadcast with a selected teaser</strong><small>Intro, a clip from this sermon, and outro.</small></span></label>
-                <label class="choice"><input type="checkbox" id="stockCheckbox" {% if not stock_available %}disabled{% endif %}><span><strong>Broadcast with the stock teaser</strong><small>{% if stock_available %}Uses your existing pre-mixed intro.{% else %}No stock intro has been configured.{% endif %}</small></span></label>
+                <label class="choice"><input type="checkbox" id="stockCheckbox" {% if not stock_available %}disabled{% endif %}><span><strong>Broadcast with the stock teaser</strong><small>{% if stock_available %}Available with the legacy intro/outro.{% else %}No stock intro has been configured.{% endif %}</small></span></label>
                 <p class="helper" id="versionHelp">Choose one or both versions.</p>
+                <label class="choice"><input type="checkbox" id="legacyCheckbox"><span><strong>Use legacy intro/outro</strong></span></label>
+                <div id="preacherControls">
+                    <label for="preacherSelect">Preacher</label>
+                    <select id="preacherSelect">
+                        {% for speaker in speakers %}<option value="{{ speaker.id }}">{{ speaker.name }}</option>{% endfor %}
+                    </select>
+                    <details id="addPreacher"><summary>Add preacher</summary>
+                        <label for="preacherName">Preacher’s name and title</label>
+                        <input type="text" id="preacherName" maxlength="100">
+                        <label for="spokenName">Pronunciation for Roger (optional)</label>
+                        <input type="text" id="spokenName" maxlength="100">
+                        <button type="button" class="secondary" id="previewPreacher">Generate preview</button>
+                        <audio id="announcement" class="hidden" controls aria-label="Preacher announcement"></audio>
+                        <button type="button" class="secondary" id="savePreacher" disabled>Save and select</button>
+                        <p class="helper" id="preacherStatus" role="status"></p>
+                    </details>
+                </div>
                 <label for="durationInput" id="durationLabel">Final broadcast duration</label>
                 <input type="text" id="durationInput" value="{{ default_broadcast_duration }}" placeholder="29:30" aria-describedby="durationHelp">
                 <p class="helper" id="durationHelp">Minutes:seconds, including intro and outro.</p>
@@ -385,14 +406,73 @@
         const manual = $('manualSelectionCheckbox').checked;
         if (manual) $('dynamicCheckbox').checked = true;
         $('dynamicCheckbox').disabled = manual;
+        const legacy = $('legacyCheckbox').checked;
+        $('stockCheckbox').disabled = !legacy || !{{ stock_available|tojson }};
+        if ($('stockCheckbox').disabled) $('stockCheckbox').checked = false;
+        $('preacherControls').hidden = legacy || !$('dynamicCheckbox').checked;
         $('versionHelp').textContent = manual ? 'Manual editing includes the selected-teaser broadcast.' : $('sermonOnlyCheckbox').checked ? 'Leave both unchecked for sermon audio without intro or outro.' : 'Choose one or both versions.';
         $('analyzeBtn').textContent = manual ? 'Open manual editor' : 'Analyze recording';
         syncDurationDefault(); syncAnalyzeAvailability();
     }
-    document.querySelectorAll('[name="selectionMode"], #dynamicCheckbox, #stockCheckbox').forEach(input => input.addEventListener('change', syncSourceMode));
+    document.querySelectorAll('[name="selectionMode"], #dynamicCheckbox, #stockCheckbox, #legacyCheckbox').forEach(input => input.addEventListener('change', syncSourceMode));
     $('urlInput').addEventListener('input', syncAnalyzeAvailability);
     $('fileInput').addEventListener('change', syncAnalyzeAvailability);
     syncSourceMode();
+
+    let announcementReady = false;
+    let announcementBusy = false;
+    function syncAnnouncement() {
+        $('previewPreacher').disabled = announcementBusy || !$('preacherName').value.trim();
+        $('savePreacher').disabled = announcementBusy || !announcementReady;
+    }
+    function resetAnnouncement() {
+        announcementReady = false;
+        $('announcement').pause();
+        $('announcement').classList.add('hidden');
+        $('preacherStatus').textContent = '';
+        syncAnnouncement();
+    }
+    for (const id of ['preacherName', 'spokenName']) $(id).addEventListener('input', resetAnnouncement);
+    async function preacherRequest(preview) {
+        announcementBusy = true;
+        $('preacherName').disabled = $('spokenName').disabled = true;
+        $('preacherStatus').textContent = preview ? 'Generating announcement…' : 'Saving…';
+        syncAnnouncement();
+        try {
+            const endpoint = '{{ request.script_root }}/api/preachers' + (preview ? '/preview' : '');
+            const response = await fetch(endpoint, {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({name: $('preacherName').value, spoken_name: $('spokenName').value})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Could not prepare the announcement.');
+            if (preview) {
+                $('announcement').src = data.url;
+                $('announcement').classList.remove('hidden');
+                safePlay($('announcement'));
+                announcementReady = true;
+                $('preacherStatus').textContent = 'Listen to the pronunciation before saving.';
+            } else {
+                const select = $('preacherSelect');
+                const previous = Array.from(select.options).find(option =>
+                    option.text.toLowerCase() === data.name.toLowerCase());
+                if (previous) previous.remove();
+                select.add(new Option(data.name, data.id, false, true));
+                $('addPreacher').open = false;
+                $('preacherName').value = $('spokenName').value = '';
+                resetAnnouncement();
+            }
+        } catch (error) {
+            $('preacherStatus').textContent = error.message;
+        } finally {
+            announcementBusy = false;
+            $('preacherName').disabled = $('spokenName').disabled = false;
+            syncAnnouncement();
+        }
+    }
+    $('previewPreacher').onclick = () => preacherRequest(true);
+    $('savePreacher').onclick = () => preacherRequest(false);
+    syncAnnouncement();
 
     $('analyzeBtn').addEventListener('click', async () => {
         const url = $('urlInput').value.trim(); const file = $('fileInput').files[0];
@@ -406,6 +486,8 @@
                 target_duration: $('durationInput').value.trim(),
                 include_bumpers_dynamic: $('dynamicCheckbox').checked,
                 include_bumpers_stock: $('stockCheckbox').checked,
+                use_legacy_bumpers: $('legacyCheckbox').checked,
+                preacher_id: $('preacherSelect').value,
                 sermon_only: $('sermonOnlyCheckbox').checked,
                 manual_selection: manualSelection,
             };
@@ -708,6 +790,10 @@
             $('fitExplanation').textContent = Math.abs(diff)<0.5 ? 'Your selection matches the available time.' : `Your selection is ${fmt(Math.abs(diff))} too ${diff>0?'long':'short'}.`;
             const bumpers = state.review.bumper_durations || {};
             $('broadcastBreakdown').textContent = `${bumpers.intro ? 'Intro '+fmt(bumpers.intro)+' → ' : ''}Sermon ${fmt(data.sermon_target_seconds)}${bumpers.outro ? ' → Outro '+fmt(bumpers.outro) : ''} · Total ${state.review.target_duration || '—'}`;
+            if (bumpers.intro) {
+                const profile = state.review.bumper_profile;
+                $('broadcastBreakdown').textContent += profile ? ' · ' + profile.preacher : ' · Legacy intro/outro';
+            }
             $('preflightNotices').innerHTML=[...data.blockers.map(x=>`<div class="notice error">${esc(x)}</div>`),...data.warnings.map(x=>`<div class="notice warning">${esc(x)}</div>`),...(data.ready&&!data.warnings.length?[`<div class="notice">Ready. Long pauses will be adjusted first, followed by a safe tempo correction if needed.</div>`]:[])].join(''); state.preflightReady=data.ready; syncRenderAvailability();
         } catch(error){ if(sequence!==preflightSequence)return; $('preflightNotices').innerHTML=`<div class="notice error">${esc(error.message)}</div>`; state.preflightReady=false; syncRenderAvailability(); }
     }

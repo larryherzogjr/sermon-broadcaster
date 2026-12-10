@@ -372,3 +372,35 @@ def test_finished_audio_preview_is_inline(client, app_module, tmp_path, monkeypa
     preview = client.get("/api/download/preview.mp3?preview=1")
     assert download.headers["Content-Disposition"].startswith("attachment")
     assert preview.headers["Content-Disposition"].startswith("inline")
+
+
+def test_preacher_preview_save_and_reuse(client, app_module, monkeypatch):
+    from pathlib import Path
+    from pipeline import bumpers
+
+    audio = Path(bumpers._speech_file(bumpers.WELCOME)).read_bytes()
+    calls = []
+
+    class SpeechResponse:
+        content = audio
+
+        def raise_for_status(self):
+            pass
+
+    def synthesize(_url, **kwargs):
+        calls.append(kwargs["json"])
+        return SpeechResponse()
+
+    monkeypatch.setattr(config, "ELEVENLABS_API_KEY", "test")
+    monkeypatch.setattr(bumpers.requests, "post", synthesize)
+    guest = {"name": "Rev. Jane Doe", "spoken_name": "Reverend Jane Doe"}
+    assert client.post("/api/preachers", json=guest).status_code == 400
+    announcement = client.post("/sermon/api/preachers/preview", json=guest).get_json()
+    assert announcement["url"].startswith("/sermon/")
+    assert client.get(announcement["url"]).data == audio
+    assert "Rev. Jane Doe" not in client.get("/").get_data(as_text=True)
+    saved = client.post("/api/preachers", json=guest).get_json()
+    assert saved["id"] == announcement["id"]
+    assert "Rev. Jane Doe" in client.get("/").get_data(as_text=True)
+    assert client.post("/api/preachers/preview", json=guest).status_code == 200
+    assert [body["text"] for body in calls] == ["Today’s sermon is from Reverend Jane Doe."]

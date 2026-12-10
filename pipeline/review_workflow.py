@@ -18,6 +18,7 @@ import numpy as np
 import soundfile as sf
 
 import config
+from pipeline.bumpers import bumper_paths
 from pipeline.assembler import (
     assemble_broadcast,
     get_bumper_durations,
@@ -310,11 +311,11 @@ def _generate_waveform(audio_path: str, output_path: str, bins: int = 1600) -> d
 
 
 def sermon_target_seconds(target_duration: str, include_dynamic: bool,
-                          include_stock: bool = False) -> tuple[float, dict]:
+                          include_stock: bool = False, bumper_profile=None) -> tuple[float, dict]:
     total = parse_duration(target_duration)
     variants = {}
     if include_dynamic:
-        variants["dynamic"] = get_bumper_durations()
+        variants["dynamic"] = get_bumper_durations(*bumper_paths(bumper_profile))
     if include_stock:
         stock_intro = os.path.join(config.ASSETS_DIR, "intro_stock.mp3")
         variants["stock"] = get_bumper_durations(stock_intro, config.OUTRO_PATH)
@@ -379,7 +380,7 @@ def analyze_job(job_id: str, *, youtube_url: str = None, local_file: str = None,
                 target_duration: str, include_dynamic: bool, include_stock: bool,
                 sermon_only: bool, manual_selection: bool = False,
                 manual_teaser: bool = False,
-                status_callback=None) -> dict:
+                status_callback=None, bumper_profile=None) -> dict:
     """Prepare and persist everything required by the review editor."""
     started = time.time()
     artifact_dir = review_job_dir(job_id)
@@ -428,7 +429,7 @@ def analyze_job(job_id: str, *, youtube_url: str = None, local_file: str = None,
     _write_json(os.path.join(artifact_dir, "transcript.json"), transcript_data)
 
     target_seconds, bumpers = sermon_target_seconds(
-        target_duration, include_dynamic, include_stock
+        target_duration, include_dynamic, include_stock, bumper_profile
     )
     boundaries = _initial_boundaries(
         transcript_data, sermon_only or manual_selection,
@@ -454,6 +455,7 @@ def analyze_job(job_id: str, *, youtube_url: str = None, local_file: str = None,
         "target_duration": target_duration,
         "sermon_target_seconds": target_seconds,
         "bumper_durations": bumpers,
+        "bumper_profile": bumper_profile,
         "include_dynamic": bool(include_dynamic),
         "include_stock": bool(include_stock),
         "sermon_only": bool(sermon_only),
@@ -658,7 +660,8 @@ def create_teaser_preview(job_id: str, metadata: dict, selections: dict) -> str:
         source_path, selected["teaser_start"], selected["teaser_end"], teaser_path
     )
     teaser_audio, sample_rate = sf.read(teaser_path, dtype="float64")
-    mix_teaser_into_intro(config.INTRO_PATH, teaser_audio, sample_rate, preview_path)
+    intro_path, _ = bumper_paths(review.get("bumper_profile"))
+    mix_teaser_into_intro(intro_path, teaser_audio, sample_rate, preview_path)
     return preview_path
 
 
@@ -774,12 +777,13 @@ def render_job(job_id: str, metadata: dict, selections: dict,
             )
             teaser_audio, teaser_sr = sf.read(teaser_path, dtype="float64")
             mixed_intro = os.path.join(work_dir, "intro_with_teaser.wav")
-            mix_teaser_into_intro(config.INTRO_PATH, teaser_audio, teaser_sr, mixed_intro)
+            intro_path, outro_path = bumper_paths(review.get("bumper_profile"))
+            mix_teaser_into_intro(intro_path, teaser_audio, teaser_sr, mixed_intro)
             filename = f"sermon_{job_id}_dynamic.mp3"
             output_path = os.path.join(config.OUTPUT_DIR, filename)
             output_paths.append(output_path)
             assemble_broadcast(
-                mixed_intro, sermon_fitted, config.OUTRO_PATH, output_path, status_callback
+                mixed_intro, sermon_fitted, outro_path, output_path, status_callback
             )
             outputs.append({"filename": filename, "path": output_path, "variant": "dynamic", "note": ""})
             teaser_info = {

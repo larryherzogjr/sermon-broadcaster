@@ -129,3 +129,7 @@ os.makedirs(WORK_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(STATE_DIR, exist_ok=True)
 os.makedirs(REVIEW_DIR, exist_ok=True)
+
+# Lift High the Cross, performed by Christ & St. Luke’s organ and festival brass.
+BROADCAST_THEME_PATH = os.getenv("BROADCAST_THEME_PATH", os.path.join(ASSETS_DIR, "st-lukes-theme.webm"))
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
