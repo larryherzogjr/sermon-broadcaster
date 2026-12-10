@@ -28,8 +28,14 @@ VOICE_RATE = 24000
 RATE = 44100
 # Absolute cues on the published St. Luke’s master, including its opening silence.
 FIRST_REFRAIN = 40.63
-FINAL_REFRAIN = 186.20
-FINAL_REFRAIN_END = 210.55
+INTRO_TURNAROUND_END = 66.62
+FINAL_REFRAIN = 186.13
+# Match the held C chord at the end of the refrain to the same chord in the
+# final cadence. Keep the players’ release and the room decay after it.
+REFRAIN_HELD_CHORD = 209.30
+FINAL_HELD_CHORD = 220.20
+ROOM_TAIL_END = 226.50
+MUSIC_UNDER_VOICE = 0.39
 NARRATOR_ENTRY = 4.95
 _lock = threading.RLock()
 
@@ -152,31 +158,60 @@ def _leveled(audio, target, ceiling):
     return audio * min(target / rms, ceiling / peak)
 
 
-def _mix(music, length, lines, use_end=False):
-    frames = round(length * RATE)
-    if len(music) < frames:
-        raise ValueError(f"The theme recording needs at least {length:.1f} seconds of music.")
-    bed = music[-frames:].copy() if use_end else music[:frames].copy()
-    t = np.arange(frames) / RATE
-    # Give the title phrase the foreground, then ride the bed under Roger.
-    speech_start, speech = lines[0]
-    speech_end = speech_start + len(speech) / RATE
-    times = [0, 0.06, speech_start - 0.4, speech_start, speech_end]
-    gains = [0, 1, 1, 0.19, 0.19]
-    if use_end:
-        times.extend([speech_end + 0.65, length - 0.8, length])
-        gains.extend([1, 1, 0])
-    else:
-        teaser = config.TEASER_WINDOW_START
-        times.extend([min(speech_end + 0.4, teaser - 0.2), teaser - 0.2,
-                      teaser, length - 0.5, length])
-        gains.extend([0.8, 0.8, 0.19, 0.19, 0])
-    envelope = np.interp(t, times, gains)
-    bed *= envelope
+def _crossfade(first, second, seconds):
+    overlap = round(seconds * RATE)
+    blend = np.linspace(0, 1, overlap, dtype=np.float32)
+    return np.concatenate((first[:-overlap],
+                           first[-overlap:] * (1 - blend) + second[:overlap] * blend,
+                           second[overlap:]))
+
+
+def _refrain_beds(music, announcement_end):
+    def cue(start, end):
+        return music[round(start * RATE):round(end * RATE)]
+
+    outro = _crossfade(cue(FINAL_REFRAIN, REFRAIN_HELD_CHORD + 0.18),
+                       cue(FINAL_HELD_CHORD, ROOM_TAIL_END), 0.18)
+    # Join on the downbeat during the teaser. The second statement of the
+    # refrain carries the preacher into the same complete cadence as the outro.
+    opening = cue(FIRST_REFRAIN, INTRO_TURNAROUND_END + 0.06)
+    intro = _crossfade(opening, outro, 0.06)
+    while len(intro) / RATE < announcement_end + 12:
+        # Make room for unusually long names with another complete statement.
+        intro = _crossfade(opening, intro, 0.06)
+    return intro, outro
+
+
+def _custom_beds(music, announcement_end, blessing_end):
+    audible = np.flatnonzero(np.abs(music) > 0.002)
+    bed = music[audible[0]:audible[-1] + 1]
+    head_frames = round((announcement_end + 0.25) * RATE)
+    tail_frames = round(12 * RATE)
+    outro_frames = round((blessing_end + 8) * RATE)
+    if len(bed) < max(head_frames, outro_frames, tail_frames):
+        raise ValueError("The theme recording is too short for the selected announcements.")
+    return _crossfade(bed[:head_frames], bed[-tail_frames:], 0.25), bed[-outro_frames:]
+
+
+def _mix(music, lines):
+    bed = music.copy()
+    t = np.arange(len(bed)) / RATE
+    # Ride the music down before Roger enters, keep it steady through adjacent
+    # voices (welcome, teaser, preacher), then ease up for the closing phrase.
+    speech_start = lines[0][0]
+    last_start, last_line = lines[-1]
+    speech_end = last_start + len(last_line) / RATE
+    down = np.clip((t - (speech_start - 2.2)) / 2.2, 0, 1)
+    up = np.clip((t - speech_end) / 1.8, 0, 1)
+    bed *= 1 - (1 - MUSIC_UNDER_VOICE) * (np.cos(np.pi * up) - np.cos(np.pi * down)) / 2
+    # Only de-click the edges; the cadence already has its recorded release.
+    edge = round(0.04 * RATE)
+    bed[:edge] *= np.linspace(0, 1, edge)
+    bed[-edge:] *= np.linspace(1, 0, edge)
     for start, audio in lines:
         offset = round(start * RATE)
         bed[offset:offset + len(audio)] += audio
-    return bed
+    return bed / max(1.0, float(np.max(np.abs(bed))) / 0.98)
 
 
 def prepare_bumpers(preacher_id=None):
@@ -190,7 +225,7 @@ def prepare_bumpers(preacher_id=None):
         raise RuntimeError("Install the St. Luke’s brass-and-organ theme or select Use legacy intro/outro.")
     stat = theme.stat()
     texts = (WELCOME, introduction(speaker["spoken_name"]), CLOSING)
-    mix_id = _key("refrain-mix-v2", str(theme), stat.st_size, stat.st_mtime_ns, VOICE, MODEL, texts,
+    mix_id = _key("refrain-mix-v3", str(theme), stat.st_size, stat.st_mtime_ns, VOICE, MODEL, texts,
                   config.TEASER_WINDOW_START, config.TEASER_WINDOW_END)
     destination = Path(config.STATE_DIR, "bumper_mixes", mix_id)
     with _lock:
@@ -203,19 +238,16 @@ def prepare_bumpers(preacher_id=None):
                 raise ValueError("The welcome narration runs into the teaser window.")
             music = _leveled(_decode(theme), 0.15, 0.72)
             master = Path(config.ASSETS_DIR, "st-lukes-theme.webm")
-            if master.is_file() and filecmp.cmp(theme, master, shallow=False):
-                intro_music = music[round(FIRST_REFRAIN * RATE):]
-                outro_music = music[round(FINAL_REFRAIN * RATE):round(FINAL_REFRAIN_END * RATE)]
-                outro_length = FINAL_REFRAIN_END - FINAL_REFRAIN
-            else:
-                # Custom edits have their own cue points; honor their supplied start/end.
-                audible = np.flatnonzero(np.abs(music) > 0.002)
-                intro_music = outro_music = music[audible[0]:audible[-1] + 1]
-                outro_length = NARRATOR_ENTRY + len(closing) / RATE + 4
             lead = config.TEASER_WINDOW_END + 0.35
-            intro = _mix(intro_music, lead + len(preacher) / RATE + 0.75,
-                         [(NARRATOR_ENTRY, welcome), (lead, preacher)])
-            outro = _mix(outro_music, outro_length, [(NARRATOR_ENTRY, closing)], use_end=True)
+            announcement_end = lead + len(preacher) / RATE
+            if master.is_file() and filecmp.cmp(theme, master, shallow=False):
+                intro_music, outro_music = _refrain_beds(music, announcement_end)
+            else:
+                intro_music, outro_music = _custom_beds(
+                    music, announcement_end, NARRATOR_ENTRY + len(closing) / RATE
+                )
+            intro = _mix(intro_music, [(NARRATOR_ENTRY, welcome), (lead, preacher)])
+            outro = _mix(outro_music, [(NARRATOR_ENTRY, closing)])
             destination.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
                 pair = Path(stage, "pair")

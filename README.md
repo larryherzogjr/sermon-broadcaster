@@ -110,8 +110,9 @@ match so both finished files can satisfy the same broadcast target.
 
 New broadcasts use Kevin Kwan and the Christ & St. Luke’s Festival Brass playing
 “Lift High the Cross,” arranged by Carolyn Hamlin and Richard A. Nichols.
-The intro opens on the first brass refrain at 0:40.63. The outro uses the final
-refrain at 3:06.20 and brings the brass back up after the blessing.
+The intro opens on the first brass refrain at 0:40.63 and returns to the final
+refrain under the teaser. In both bumpers the music rises after the last spoken
+line and resolves into the brass and organ’s recorded final chord and room decay.
 The church granted permission for this use. [Source recording](https://www.youtube.com/watch?v=lovEkx76VvQ).
 
 The bundled welcome, default preacher announcement and closing use the Ordinary
