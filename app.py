@@ -4,19 +4,24 @@ Flask app for processing church service videos into broadcast-ready audio.
 """
 import os
 import math
+import json
 import logging
 import shutil
+import tempfile
 import threading
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Flask, render_template, request, jsonify, send_from_directory, url_for
+from flask import Flask, Response, render_template, request, jsonify, send_from_directory, url_for
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.utils import secure_filename
 
 import config
 from pipeline import db
 from pipeline import bumpers, feedback
+from pipeline.audio_processor import extract_segment
+from pipeline.transcription import transcribe
+from pipeline.transcript_export import selected_text, transcribed_text
 from pipeline.job_cleanup import cleanup_job_files
 from pipeline.time_utils import local_now
 from pipeline.review_workflow import (
@@ -26,6 +31,7 @@ from pipeline.review_workflow import (
     build_preflight,
     create_teaser_preview,
     load_transcript,
+    normalize_selections,
     parse_duration,
     render_job,
     review_job_dir,
@@ -485,6 +491,67 @@ def review_transcript(job_id):
         })
     except (OSError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 404
+
+
+@app.post("/api/jobs/<job_id>/transcript/download")
+def download_sermon_transcript(job_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Provide the selected sermon start and end."), 400
+    try:
+        markers = normalize_selections({k: data.get(k) for k in ("sermon_start", "sermon_end")})
+        start, end = markers["sermon_start"], markers["sermon_end"]
+        directory = review_job_dir(job_id)
+        cache_path = os.path.join(directory, "transcript_export.json")
+        with tempfile.TemporaryDirectory(dir=config.WORK_DIR) as scratch:
+            clip = os.path.join(scratch, "sermon.wav")
+            with _review_edit_lock:
+                job = db.get_job(job_id)
+                if not job or not job.get("review"):
+                    return jsonify(error="Review job not found."), 404
+                review = job["review"]
+                if data.get("edit_count", 0) != review.get("edit_count", 0):
+                    return jsonify(error="The recording has changed. Reopen the editor and try again."), 409
+                if not 0 <= start < end <= review["audio_duration"]:
+                    return jsonify(error="Select a valid sermon start and end."), 400
+
+                # Cuts can remove a whole transcript segment even when part of its
+                # audio survives. Transcribe that edited audio for an accurate export.
+                text = ""
+                if not review.get("edit_count") and not review.get("manual_selection"):
+                    text = selected_text(load_transcript(job_id), start, end)
+                if not text:
+                    audio = os.path.join(directory, "raw_audio.wav")
+                    stat = os.stat(audio)
+                    key = [stat.st_ino, stat.st_mtime_ns, stat.st_size, start, end]
+                    if os.path.isfile(cache_path):
+                        with open(cache_path, encoding="utf-8") as handle:
+                            cached = json.load(handle)
+                        if cached["key"] == key:
+                            text = cached["text"]
+                    if not text:
+                        extract_segment(audio, start, end, clip)
+
+            # Transcribe the snapshot outside the edit lock so other reviews can proceed.
+            if not text:
+                text = transcribed_text(transcribe(clip))
+                if not text:
+                    return jsonify(error="No speech was found in the selected sermon."), 422
+                with _review_edit_lock:
+                    if os.path.isdir(directory):
+                        tmp = cache_path + ".tmp"
+                        with open(tmp, "w", encoding="utf-8") as handle:
+                            json.dump({"key": key, "text": text}, handle)
+                        os.replace(tmp, cache_path)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except (OSError, RuntimeError) as exc:
+        logger.exception("Transcript export failed for %s", job_id)
+        return jsonify(error=f"Could not prepare the sermon transcript: {exc}"), 503
+    response = Response(text + "\n", mimetype="text/plain")
+    response.headers.set("Content-Disposition", "attachment", filename=f"sermon-{job_id}.txt")
+    response.cache_control.no_store = True
+    return response
 
 
 @app.route("/api/jobs/<job_id>/waveform")

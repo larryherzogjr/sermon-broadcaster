@@ -293,6 +293,10 @@
             <div class="panel">
                 <h2>Transcript</h2>
                 <p class="panel-intro">Click any passage to hear it. The highlighted regions update with your markers.</p>
+                <div class="preview-row">
+                    <button type="button" class="secondary" id="downloadTranscriptBtn">Download sermon transcript (.txt)</button>
+                    <span class="helper" role="status" id="transcriptDownloadStatus"></span>
+                </div>
                 <div class="transcript" id="transcript"><div class="muted" style="padding:1rem">Loading transcript…</div></div>
             </div>
             <aside class="panel plan">
@@ -562,6 +566,42 @@
         state.waveform = await readJsonResponse(waveformResponse, 'Waveform');
         renderTranscript(); updateMarkers(); drawWaveform();
     }
+
+    $('downloadTranscriptBtn').onclick = async () => {
+        const button = $('downloadTranscriptBtn');
+        const status = $('transcriptDownloadStatus');
+        const jobId = state.jobId;
+        button.disabled = true;
+        status.textContent = 'Preparing the selected sermon transcript…';
+        try {
+            const response = await fetch(`{{ request.script_root }}/api/jobs/${encodeURIComponent(jobId)}/transcript/download`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    sermon_start: state.markers.sermon_start,
+                    sermon_end: state.markers.sermon_end,
+                    edit_count: state.review.edit_count || 0
+                })
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || 'Could not download the transcript. Please try again.');
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `sermon-${jobId}.txt`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            status.textContent = 'Transcript download started.';
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    };
 
     function renderTranscript() {
         const segments = state.transcript?.segments || [];

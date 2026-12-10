@@ -56,7 +56,7 @@ Built for [Grace Free Lutheran Church](https://gracefree.com/) to streamline wee
 ## Review Workflow
 
 1. **Analyze** — download/convert, transcribe, build the waveform, and locate hymns and suggest the sermon and teaser markers
-2. **Review** — confirm sermon start/end and teaser start/end in the browser
+2. **Review** — confirm sermon start/end and teaser start/end in the browser. **Download sermon transcript (.txt)** saves the current sermon selection as readable paragraphs without timecodes, including any cuts already applied.
 3. **Preflight** — show the selected duration, available sermon time, warnings, and blockers
 4. **Render** — extract the confirmed sermon, fit it conservatively, mix the teaser, and assemble output(s)
 5. **Verify** — reject unsafe stretching or a result that cannot meet the required duration

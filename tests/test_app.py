@@ -404,3 +404,66 @@ def test_preacher_preview_save_and_reuse(client, app_module, monkeypatch):
     assert "Rev. Jane Doe" in client.get("/").get_data(as_text=True)
     assert client.post("/api/preachers/preview", json=guest).status_code == 200
     assert [body["text"] for body in calls] == ["Today’s sermon is from Reverend Jane Doe."]
+
+
+@pytest.mark.parametrize("prefix", ["", "/sermon"])
+def test_download_selected_transcript(client, app_module, monkeypatch, prefix):
+    review = {"audio_duration": 30, "edit_count": 0}
+    monkeypatch.setattr(app_module.db, "get_job", lambda _: {"review": review})
+    transcript = {
+        "segments": [
+            {"start": 1, "end": 3, "text": "Before. Grace"},
+            {"start": 3, "end": 8, "text": "and peace. [00:04]"},
+            {"start": 12, "end": 16, "text": "John 3:16. After."},
+        ],
+        "words": [
+            {"start": 1, "end": 2, "word": "Before."}, {"start": 2, "end": 3, "word": "Grace"},
+            {"start": 12, "end": 13, "word": "John"}, {"start": 13, "end": 14, "word": "3:16."},
+            {"start": 15, "end": 16, "word": "After."},
+        ],
+    }
+    monkeypatch.setattr(app_module, "load_transcript", lambda _: transcript)
+    url = prefix + "/api/jobs/123/transcript/download"
+    response = client.post(url, json={"sermon_start": 2, "sermon_end": 14})
+    assert response.status_code == 200
+    assert response.mimetype == "text/plain"
+    assert response.headers["Content-Disposition"] == "attachment; filename=sermon-123.txt"
+    assert response.get_data(as_text=True) == "Grace and peace.\n\nJohn 3:16.\n"
+    assert client.post(url, json={"sermon_start": 6, "sermon_end": 5}).status_code == 400
+
+
+def test_manual_transcript_export_uses_current_audio_and_caches_selection(
+    client, app_module, monkeypatch, tmp_path
+):
+    import numpy as np
+    import soundfile as sf
+
+    job_id = "123"
+    directory = tmp_path / job_id
+    directory.mkdir()
+    monkeypatch.setattr(config, "REVIEW_DIR", str(tmp_path))
+    audio = directory / "raw_audio.wav"
+    sf.write(audio, np.zeros(16000 * 10), 16000)
+    review = {"audio_duration": 10, "manual_selection": True}
+    monkeypatch.setattr(app_module.db, "get_job", lambda _: {"review": review})
+    lengths = []
+
+    def transcribe_selected(path):
+        lengths.append(sf.info(path).duration)
+        return {"full_text": "Here is the selected sermon."}
+
+    monkeypatch.setattr(app_module, "transcribe", transcribe_selected)
+    url = f"/api/jobs/{job_id}/transcript/download"
+    markers = {"sermon_start": 2, "sermon_end": 8}
+    for _ in range(2):
+        response = client.post(url, json=markers)
+        assert response.status_code == 200
+        assert response.get_data(as_text=True) == "Here is the selected sermon.\n"
+    assert lengths == [6]
+    review.update(edit_count=1, audio_duration=9)
+    shorter = directory / "edited.wav"
+    sf.write(shorter, np.zeros(16000 * 9), 16000)
+    shorter.replace(audio)
+    assert client.post(url, json=markers).status_code == 409
+    assert client.post(url, json={**markers, "edit_count": 1}).status_code == 200
+    assert lengths == [6, 6]
