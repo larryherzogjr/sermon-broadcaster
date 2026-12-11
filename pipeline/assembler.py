@@ -20,7 +20,7 @@ TEASER_WINDOW_END = config.TEASER_WINDOW_END
 TEASER_WINDOW_DURATION = TEASER_WINDOW_END - TEASER_WINDOW_START
 
 # Extra attenuation on intros that already have a lower teaser bed.
-TEASER_MUSIC_GAIN = 10 ** (-5 / 20)
+TEASER_MUSIC_GAIN = 10 ** (-6 / 20)
 TEASER_MUSIC_FADE_SECONDS = 0.25
 
 

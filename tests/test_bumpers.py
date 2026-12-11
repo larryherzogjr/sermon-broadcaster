@@ -26,7 +26,7 @@ def test_teaser_lowers_only_the_music_under_the_clip(tmp_path, monkeypatch, teas
     assert len(mixed) == len(intro)
     assert mixed[start - 1] == pytest.approx(0.2, abs=1e-4)
     assert mixed[start] == pytest.approx(0.2, abs=1e-4)
-    assert mixed[center] == pytest.approx(0.2 * 10 ** (-5 / 20) + 0.1, abs=1e-4)
+    assert mixed[center] == pytest.approx(0.2 * 10 ** (-6 / 20) + 0.1, abs=1e-4)
     assert mixed[min(start + len(teaser) + rate // 2, end)] == pytest.approx(0.2, abs=1e-4)
 
 
