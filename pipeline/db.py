@@ -2,10 +2,16 @@
 import json
 import os
 import sqlite3
+import threading
 import uuid
 from contextlib import contextmanager
 import config
 from pipeline.time_utils import utc_now_iso
+
+
+# Request and job threads share this database. Hold the lock through close,
+# when SQLite may checkpoint the WAL, as well as through the SQL operations.
+_db_lock = threading.Lock()
 
 
 SCHEMA = """
@@ -70,13 +76,14 @@ CREATE INDEX IF NOT EXISTS idx_feedback_msgs_session ON feedback_messages(sessio
 
 @contextmanager
 def _connect():
-    conn = sqlite3.connect(config.DB_PATH, check_same_thread=False, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA foreign_keys=ON")
-        yield conn
-    finally:
-        conn.close()
+    with _db_lock:
+        conn = sqlite3.connect(config.DB_PATH, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA foreign_keys=ON")
+            yield conn
+        finally:
+            conn.close()
 
 
 def _now():
@@ -119,7 +126,8 @@ def create_job(job_id, source, source_type, target_duration,
 
 
 def append_message(job_id, ts, text):
-    with _connect() as conn:
+    with _connect() as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute(
             "UPDATE jobs SET status='analyzing' WHERE id=? AND status='queued'",
             (job_id,),

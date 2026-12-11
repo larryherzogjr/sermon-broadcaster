@@ -158,7 +158,6 @@ def download_audio(youtube_url: str, output_dir: str, status_callback=None) -> s
                 info = ydl.extract_info(youtube_url, download=True)
                 title = info.get("title", "Unknown")
                 duration = info.get("duration", 0) or 0
-                logger.info(f"Downloaded: {title} ({duration}s)")
 
             # Verify the postprocessor actually produced a usable file.
             if not os.path.exists(wav_path):
@@ -168,10 +167,6 @@ def download_audio(youtube_url: str, output_dir: str, status_callback=None) -> s
             if os.path.getsize(wav_path) == 0:
                 os.remove(wav_path)
                 raise DownloadRetryableError("Downloaded audio file is empty (0 bytes)")
-
-            if status_callback:
-                status_callback(f"Downloaded: {title} ({duration // 60}m {duration % 60}s)")
-            return wav_path
 
         except Exception as e:  # noqa: BLE001 — classify below, don't swallow
             retryable, friendly = _classify(str(e))
@@ -194,6 +189,11 @@ def download_audio(youtube_url: str, output_dir: str, status_callback=None) -> s
                         f"(attempt {attempt + 1}/{max_attempts})..."
                     )
                 time.sleep(backoff)
+        else:
+            logger.info(f"Downloaded: {title} ({duration}s)")
+            if status_callback:
+                status_callback(f"Downloaded: {title} ({duration // 60}m {duration % 60}s)")
+            return wav_path
 
     # Exhausted all attempts on a retryable error.
     msg = (
