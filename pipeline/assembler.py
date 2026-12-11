@@ -19,9 +19,9 @@ TEASER_WINDOW_START = config.TEASER_WINDOW_START
 TEASER_WINDOW_END = config.TEASER_WINDOW_END
 TEASER_WINDOW_DURATION = TEASER_WINDOW_END - TEASER_WINDOW_START
 
-# How much to duck the intro music during the teaser
-MUSIC_DUCK_LEVEL = 0.15  # 15% volume during teaser
-DUCK_FADE_DURATION = 0.5  # fade down/up over 500ms
+# Extra attenuation on intros that already have a lower teaser bed.
+TEASER_MUSIC_GAIN = 10 ** (-3 / 20)
+TEASER_MUSIC_FADE_SECONDS = 0.25
 
 
 def _load_as_mono(filepath: str, target_sr: int = 44100) -> tuple:
@@ -85,13 +85,21 @@ def mix_teaser_into_intro(intro_path: str, teaser_audio: np.ndarray,
         fade_in = np.linspace(0.0, 1.0, fade_in_samples)
         teaser_clip[:fade_in_samples] *= fade_in
 
-    # Mix teaser on top of intro at the teaser window start.
-    # NOTE: We do NOT apply ducking here — the intro.mp3 file is already
-    # pre-ducked in the teaser window. Adding more ducking would make
-    # the music inaudibly quiet (15% × 15% = 2.25% volume).
     intro_mixed = intro_data.copy()
-    end_pos = min(window_start_sample + len(teaser_clip), len(intro_mixed))
-    intro_mixed[window_start_sample:end_pos] += teaser_clip[:end_pos - window_start_sample]
+    music = intro_mixed[window_start_sample:window_end_sample]
+    teaser_frames = min(len(teaser_audio), len(music))
+    if teaser_frames:
+        # Release after short clips, or just inside the window for full clips.
+        # Narration outside the teaser window retains its original level.
+        fade = min(round(TEASER_MUSIC_FADE_SECONDS * sr), teaser_frames // 2)
+        release_end = min(teaser_frames + fade, len(music))
+        release_start = release_end - fade
+        music[:fade] *= np.linspace(1.0, TEASER_MUSIC_GAIN, fade, endpoint=False)
+        music[fade:release_start] *= TEASER_MUSIC_GAIN
+        music[release_start:release_end] *= np.linspace(
+            TEASER_MUSIC_GAIN, 1.0, fade, endpoint=False
+        )
+    music += teaser_clip[:len(music)]
 
     # Clip to prevent distortion
     intro_mixed = np.clip(intro_mixed, -1.0, 1.0)

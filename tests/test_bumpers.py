@@ -7,7 +7,27 @@ import pytest
 import soundfile as sf
 
 import config
-from pipeline import bumpers, review_workflow
+from pipeline import assembler, bumpers, review_workflow
+
+
+@pytest.mark.parametrize("teaser_seconds", [6, 23])
+def test_teaser_lowers_only_the_music_under_the_clip(tmp_path, monkeypatch, teaser_seconds):
+    rate = 1000
+    intro = np.full(40 * rate, 0.2)
+    teaser = np.full(teaser_seconds * rate, 0.1)
+    monkeypatch.setattr(assembler, "_load_as_mono", lambda *_args, **_kwargs: (intro, rate))
+    preview = tmp_path / "teaser_preview.wav"
+    assembler.mix_teaser_into_intro("intro.mp3", teaser, rate, preview)
+    mixed, _ = sf.read(preview)
+
+    start = round(config.TEASER_WINDOW_START * rate)
+    end = round(config.TEASER_WINDOW_END * rate)
+    center = start + len(teaser) // 2
+    assert len(mixed) == len(intro)
+    assert mixed[start - 1] == pytest.approx(0.2, abs=1e-4)
+    assert mixed[start] == pytest.approx(0.2, abs=1e-4)
+    assert mixed[center] == pytest.approx(0.2 * 10 ** (-3 / 20) + 0.1, abs=1e-4)
+    assert mixed[min(start + len(teaser) + rate // 2, end)] == pytest.approx(0.2, abs=1e-4)
 
 
 @pytest.mark.skipif(not all(shutil.which(name) for name in ("ffmpeg", "ffprobe")),
