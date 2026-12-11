@@ -47,10 +47,6 @@ OPENAI_TRANSCRIPTION_TIMEOUT = int(os.getenv("OPENAI_TRANSCRIPTION_TIMEOUT", "90
 # browser. This is the single most effective fix for YouTube's server-side
 # "Sign in to confirm you're not a bot" block. Empty = run without cookies.
 YTDLP_COOKIES_FILE = os.getenv("YTDLP_COOKIES_FILE", "")
-# Comma-separated yt-dlp player clients to try, in order. Rotating clients is
-# the primary workaround for bot-detection — "tv"/mobile clients are often
-# reachable when the "web" client is blocked. Empty = yt-dlp defaults.
-YTDLP_PLAYER_CLIENTS = os.getenv("YTDLP_PLAYER_CLIENTS", "tv,web_safari,ios,android,web")
 # How many times to attempt the download when the error looks transient
 # (throttling, 429, network blips). Non-retryable errors (private/removed/
 # members-only) fail immediately regardless of this.

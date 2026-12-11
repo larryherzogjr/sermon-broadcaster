@@ -5,7 +5,7 @@ Downloads audio from a YouTube URL and saves as WAV for processing.
 Hardened against the common server-side failure modes:
   - transient network / throttling hiccups  -> retry with exponential backoff
   - YouTube bot-detection ("Sign in to confirm you're not a bot")
-        -> rotate player clients + optional cookies file
+        -> optional cookies file
   - unavailable / private / members-only / not-yet-live videos
         -> fail fast with a clear, actionable error (no pointless retries)
 
@@ -53,8 +53,7 @@ def _classify(raw: str):
         return False, (
             "YouTube is blocking this server with a bot-detection challenge "
             "(\"Sign in to confirm you're not a bot\"). Set YTDLP_COOKIES_FILE "
-            "to a cookies.txt exported from a logged-in browser, and/or adjust "
-            "YTDLP_PLAYER_CLIENTS."
+            "to a cookies.txt exported from a logged-in browser."
         )
     if "private video" in low:
         return False, "This is a private video — it can't be downloaded."
@@ -114,12 +113,6 @@ def _build_opts(output_path: str):
         # Best-effort geo bypass for region-locked content.
         "geo_bypass": True,
     }
-
-    clients = [c.strip() for c in (config.YTDLP_PLAYER_CLIENTS or "").split(",") if c.strip()]
-    if clients:
-        # yt-dlp tries these player clients in order; rotating them is the main
-        # lever against bot-detection (the "web" client is blocked most often).
-        opts["extractor_args"] = {"youtube": {"player_client": clients}}
 
     cookies = (config.YTDLP_COOKIES_FILE or "").strip()
     if cookies:
