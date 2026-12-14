@@ -108,12 +108,17 @@ match so both finished files can satisfy the same broadcast target.
 
 ### Broadcast intro and outro
 
-New broadcasts use Kevin Kwan and the Christ & St. Luke’s Festival Brass playing
-“Lift High the Cross,” arranged by Carolyn Hamlin and Richard A. Nichols.
-The intro opens on the first brass refrain at 0:40.63 and returns to the final
-refrain under the teaser. In both bumpers the music rises after the last spoken
-line and resolves into the brass and organ’s recorded final chord and room decay.
-The church granted permission for this use. [Source recording](https://www.youtube.com/watch?v=lovEkx76VvQ).
+Install the supplied piano recording of “Lift High the Cross” as
+`assets/lift-high-the-cross-piano.flac` to use it for new broadcasts. The intro
+opens on the piano refrain and joins the final refrain during the teaser. In
+both bumpers the piano rises after the last spoken line and fades with the
+recording’s natural decay. Set `BROADCAST_THEME_PATH` to use an alternate theme.
+[Source recording](https://www.youtube.com/watch?v=p20020V0p_U).
+
+Without the installed piano file, the default is `assets/st-lukes-theme.webm`.
+Kevin Kwan and the Christ & St. Luke’s Festival Brass performed the Carolyn Hamlin
+and Richard A. Nichols arrangement, and the church granted permission for its use.
+[Source recording](https://www.youtube.com/watch?v=lovEkx76VvQ).
 
 The bundled welcome, default preacher announcement and closing use the Ordinary
 Means Radio essays voice, Roger. Select a preacher when starting a broadcast.

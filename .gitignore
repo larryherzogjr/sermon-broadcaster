@@ -22,6 +22,9 @@ uploads/
 state/
 pipeline/cache/
 
+# Locally supplied broadcast recording
+/assets/lift-high-the-cross-piano.flac
+
 # OS
 .DS_Store
 Thumbs.db

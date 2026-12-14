@@ -35,6 +35,10 @@ FINAL_REFRAIN = 186.13
 REFRAIN_HELD_CHORD = 209.30
 FINAL_HELD_CHORD = 220.20
 ROOM_TAIL_END = 226.50
+# Cues on the piano recording after trimming the lead-in from the source WAV.
+PIANO_SECOND_REFRAIN = 33.14
+PIANO_FINAL_REFRAIN = 66.21
+REFRAIN_JOIN_SECONDS = 0.06
 MUSIC_UNDER_VOICE = 0.39
 NARRATOR_ENTRY = 4.95
 _lock = threading.RLock()
@@ -166,6 +170,21 @@ def _crossfade(first, second, seconds):
                            second[overlap:]))
 
 
+def _join_refrains(opening, outro, announcement_end):
+    intro = _crossfade(opening, outro, REFRAIN_JOIN_SECONDS)
+    while len(intro) / RATE < announcement_end + 12:
+        # Make room for unusually long names with another complete statement.
+        intro = _crossfade(opening, intro, REFRAIN_JOIN_SECONDS)
+    return intro, outro
+
+
+def _piano_beds(music, announcement_end):
+    # Join at the matching refrain during the teaser and keep the piano's ending.
+    opening_end = round((PIANO_SECOND_REFRAIN + REFRAIN_JOIN_SECONDS) * RATE)
+    final_refrain = round(PIANO_FINAL_REFRAIN * RATE)
+    return _join_refrains(music[:opening_end], music[final_refrain:], announcement_end)
+
+
 def _refrain_beds(music, announcement_end):
     def cue(start, end):
         return music[round(start * RATE):round(end * RATE)]
@@ -174,12 +193,8 @@ def _refrain_beds(music, announcement_end):
                        cue(FINAL_HELD_CHORD, ROOM_TAIL_END), 0.18)
     # Join on the downbeat during the teaser. The second statement of the
     # refrain carries the preacher into the same complete cadence as the outro.
-    opening = cue(FIRST_REFRAIN, INTRO_TURNAROUND_END + 0.06)
-    intro = _crossfade(opening, outro, 0.06)
-    while len(intro) / RATE < announcement_end + 12:
-        # Make room for unusually long names with another complete statement.
-        intro = _crossfade(opening, intro, 0.06)
-    return intro, outro
+    opening = cue(FIRST_REFRAIN, INTRO_TURNAROUND_END + REFRAIN_JOIN_SECONDS)
+    return _join_refrains(opening, outro, announcement_end)
 
 
 def _custom_beds(music, announcement_end, blessing_end):
@@ -222,7 +237,7 @@ def prepare_bumpers(preacher_id=None):
         raise ValueError("Select a saved preacher.")
     theme = Path(config.BROADCAST_THEME_PATH)
     if not theme.is_file():
-        raise RuntimeError("Install the St. Luke’s brass-and-organ theme or select Use legacy intro/outro.")
+        raise RuntimeError("Install the configured broadcast theme or select Use legacy intro/outro.")
     stat = theme.stat()
     texts = (WELCOME, introduction(speaker["spoken_name"]), CLOSING)
     mix_id = _key("refrain-mix-v3", str(theme), stat.st_size, stat.st_mtime_ns, VOICE, MODEL, texts,
@@ -237,10 +252,13 @@ def prepare_bumpers(preacher_id=None):
             if NARRATOR_ENTRY + len(welcome) / RATE > config.TEASER_WINDOW_START - 0.2:
                 raise ValueError("The welcome narration runs into the teaser window.")
             music = _leveled(_decode(theme), 0.15, 0.72)
+            piano = Path(config.ASSETS_DIR, config.PIANO_THEME_FILENAME)
             master = Path(config.ASSETS_DIR, "st-lukes-theme.webm")
             lead = config.TEASER_WINDOW_END + 0.35
             announcement_end = lead + len(preacher) / RATE
-            if master.is_file() and filecmp.cmp(theme, master, shallow=False):
+            if piano.is_file() and filecmp.cmp(theme, piano, shallow=False):
+                intro_music, outro_music = _piano_beds(music, announcement_end)
+            elif master.is_file() and filecmp.cmp(theme, master, shallow=False):
                 intro_music, outro_music = _refrain_beds(music, announcement_end)
             else:
                 intro_music, outro_music = _custom_beds(
