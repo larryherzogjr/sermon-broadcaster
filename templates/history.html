@@ -5,20 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>History — Sermon Broadcaster</title>
     <style>
-        :root {
-            --bg: #1a1a1e;
-            --surface: #24242a;
-            --surface-raised: #2e2e36;
-            --border: #3a3a44;
-            --text: #e8e6e1;
-            --text-muted: #9a978f;
-            --accent: #c9a84c;
-            --accent-dim: #8a7333;
-            --green: #5a9a6a;
-            --red: #b05050;
-            --blue: #5a7a9a;
-        }
-
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
@@ -136,7 +122,7 @@
             background: var(--green);
             color: #fff;
         }
-        .btn-download:hover { background: #6aaa7a; }
+        .btn-download:hover { background: #194b35; }
         .btn-download.disabled {
             background: var(--surface-raised);
             color: var(--text-muted);
@@ -148,7 +134,7 @@
             background: var(--accent);
             color: var(--bg);
         }
-        .btn-feedback:hover { background: #d4b358; }
+        .btn-feedback:hover { background: var(--gf-navy); }
         .btn-feedback.submitted {
             background: var(--surface-raised);
             color: var(--accent);
@@ -157,7 +143,7 @@
         .btn-delete {
             margin-left: auto;
             background: transparent;
-            color: #d98080;
+            color: var(--red);
             border: 1px solid var(--red);
         }
         .btn-delete:hover { background: var(--red); color: #fff; }

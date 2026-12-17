@@ -5,15 +5,20 @@
   --gf-blue: #365d78;
   --gf-muted: #5e6971;
   --gf-rule: #dbdfdf;
-  --gf-panel: #22242b;
-  --gf-field: #17191e;
-  --gf-button: #2d3038;
-  --gf-line: #464a55;
-  --gf-text: #f4f3ef;
-  --gf-sub: #bbc1cb;
+  --gf-panel: #fff;
+  --gf-field: #f2f6f8;
+  --gf-button: #fff;
+  --gf-line: #d4dde3;
+  --gf-text: #21394c;
+  --gf-sub: #526371;
   --gf-gold: #e1bf70;
-  --gf-green: #8dd4ad;
-  --gf-red: #ff9c9c;
+  --gf-ochre: #805916;
+  --gf-on-blue: #fff;
+  --gf-input-line: #a4b5c1;
+  --gf-hover: #e7eff4;
+  --gf-shadow: 0 1px 2px #1e37430b, 0 5px 16px #1e374306;
+  --gf-green: #246549;
+  --gf-red: #a03239;
   --gf-rail: clamp(188px, 18vw, 238px);
   --gf-gap: clamp(20px, 3vw, 38px);
 }
@@ -26,12 +31,13 @@ body.gf {
   font: 16px/1.5 system-ui, -apple-system, sans-serif;
 }
 .gf [hidden] { display: none !important; }
-.gf :focus-visible { outline: 3px solid #609ed1; outline-offset: 3px; }
+.gf :focus-visible { outline: 3px solid #3678aa; outline-offset: 3px; }
 .gf-skip {
   position: fixed; top: 8px; left: 8px; z-index: 100;
   transform: translateY(-160%); background: white; color: var(--gf-navy); padding: 10px;
 }
 .gf-skip:focus { transform: none; }
+.gf .gf-rail :focus-visible { outline-color: var(--gf-gold); }
 .gf-rail {
   display: flex; flex-direction: column; gap: 5px;
   position: fixed; inset: 0 auto 0 0; width: var(--gf-rail); z-index: 12;
@@ -77,8 +83,8 @@ body.gf {
 .gf .gf-title a { color: var(--gf-blue); font: 600 14px/1.4 system-ui, sans-serif; text-decoration: none; }
 .gf .gf-title a:hover { color: var(--gf-navy); text-decoration: underline; }
 .gf .gf-title .back { order: 1; }
-.gf :is(.gf-dark,.gf-dark button,.gf-dark input) { accent-color: var(--gf-gold); }
-.gf .gf-dark { background: var(--gf-panel); color: var(--gf-text); color-scheme: dark; border: 1px solid var(--gf-line); border-radius: 12px; }
+.gf :is(.gf-work,.gf-work button,.gf-work input) { accent-color: var(--gf-blue); }
+.gf .gf-work { background: var(--gf-panel); color: var(--gf-text); box-shadow: var(--gf-shadow); border: 1px solid var(--gf-line); border-radius: 12px; }
 .gf :is(button,a,input,select,textarea) { touch-action: manipulation; }
 @media (max-width: 900px) {
   :root { --gf-rail: 166px; }

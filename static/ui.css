@@ -1,5 +1,4 @@
 /* Shared visual language for setup, editing, history, and feedback. */
-:root { --bg:#151519; --surface:#222228; --raised:#2b2b33; --surface-raised:#2b2b33; --border:#3d3d48; --text:#f0eee8; --muted:#b4b0a7; --text-muted:#b4b0a7; --accent:#d1b35a; --accent-dark:#8e793c; --accent-dim:#8e793c; --green:#62a775; --red:#c56565; --blue:#6c8eae; }
 body { font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-size:16px; line-height:1.55; }
 button,input,select,textarea,.field input[type=text],.field select,.field textarea { font:inherit; }
 .shell,.container { max-width:1120px; margin:0 auto; padding:2.2rem 1.25rem 4rem; }
@@ -12,7 +11,7 @@ label,.field label { font-size:.9rem; }
 .choice { padding:1rem; font-size:.95rem; color:var(--text); gap:.8rem; }
 .choice input { flex:0 0 18px; margin-top:.2rem; }
 .choice small { display:block; font-size:.85rem; line-height:1.5; margin-top:.25rem; }
-.choice:has(input:checked) { border-color:var(--accent); background:rgba(209,179,90,.065); }
+.choice:has(input:checked) { border-color:var(--accent); background:#edf4f8; }
 .choice:has(input:disabled):not(:has(input:checked)) { opacity:.55; cursor:default; }
 .setup-section { min-width:0; margin:0 0 1.25rem; padding:0; border:0; }
 .setup-section legend { color:var(--accent); font-weight:600; padding:0; margin-bottom:.8rem; }
@@ -22,14 +21,13 @@ input::file-selector-button { border:1px solid var(--border); border-radius:5px;
 button,.btn,.small-btn,.marker-btn { min-height:38px; font-size:.85rem; }
 .primary { font-size:.95rem; letter-spacing:0; text-transform:none; }
 .secondary,.btn,.download { font-size:.9rem; }
-.primary,.download,.btn-download { color:var(--bg); }
 .panel h2 { font-family:inherit; font-size:1.25rem; text-transform:none; letter-spacing:0; }
 .panel,.job-row,.summary-editor { border-radius:10px; }
 .panel-intro { font-size:.95rem; }
 .badge { font-size:.78rem; border-radius:99px; padding:.25rem .65rem; }
-.badge.ready,.badge.complete { background:rgba(98,167,117,.18); color:#8ed5a3; }
-.badge.awaiting_review { background:rgba(108,142,174,.18); color:#aacbe9; }
-.badge.failed,.badge.error { background:rgba(197,101,101,.18); color:#f4a8a8; }
+.badge.ready,.badge.complete { background:var(--green-soft); color:var(--green); }
+.badge.awaiting_review { background:#e4eff6; color:var(--blue); }
+.badge.failed,.badge.error { background:#fce6e6; color:var(--red); }
 .time,.metric-value,.marker-row .value { font-variant-numeric:tabular-nums; }
 .metric-label { font-size:.8rem; }
 .metric-value { font-size:1.1rem; }
@@ -58,7 +56,7 @@ summary { cursor:pointer; color:var(--text); padding:.65rem 0; font-size:.9rem; 
 .processing-stages .done { border-color:var(--green); }
 .output-preview { margin-top:1.5rem; padding:1rem; border:1px solid var(--border); border-radius:8px; }
 .output-preview h3 { font-size:1rem; margin:0; }
-audio { color-scheme:dark; }
+audio { color-scheme: light; }
 .actions .btn-feedback:not(.next-action) { background:var(--raised); color:var(--text); }
 .job-row .meta,.job-row .date,.sub { font-family:inherit; font-size:.85rem; letter-spacing:0; }
 .job-row .title { font-size:1.15rem; }
@@ -74,12 +72,14 @@ audio { color-scheme:dark; }
  .wave-legend { flex-wrap:wrap; } .choice { padding:.8rem; } .job-row { padding:1rem; } .btn-delete { margin-left:0; } .bubble { max-width:100%; } .input-row { flex-wrap:wrap; } .input-row textarea { min-width:0; width:100%; }
 }
 
-/* Warm portal frame, charcoal recording and review surfaces. */
+/* Shared light theme for every broadcast stage. */
 .gf {
   --bg: var(--gf-field); --surface: var(--gf-panel); --raised: var(--gf-button);
   --surface-raised: var(--gf-button); --border: var(--gf-line);
   --text: var(--gf-text); --muted: var(--gf-sub); --text-muted: var(--gf-sub);
-  --accent: var(--gf-gold); --green: var(--gf-green);
+  --accent: var(--gf-blue); --accent-dark: var(--gf-navy); --accent-dim: #4e667a;
+  --green: var(--gf-green); --red: var(--gf-red); --blue: var(--gf-blue);
+  --green-soft: #e0f1e9; --gold-soft: #fff1d2;
 }
 .gf .gf-page { --gf-section: "Ministry & Media"; }
 .gf .steps .step {
@@ -89,9 +89,9 @@ audio { color-scheme:dark; }
 .gf .step.done { color: #38674c; border-color: currentColor; }
 .gf .step.active { color: var(--gf-blue); border-color: currentColor; }
 .gf :is(.panel,.job-row) {
-  color-scheme: dark; color: var(--text); background: var(--surface);
+  color: var(--text); background: var(--surface);
   border: 1px solid var(--border); padding: clamp(16px, 2.8cqw, 26px);
-  border-radius: 12px; box-shadow: 0 3px 8px #14283f12;
+  border-radius: 12px; box-shadow: var(--gf-shadow);
   min-width: 0; overflow-wrap: anywhere;
 }
 .gf .gf-title { flex-wrap: wrap; }
@@ -100,15 +100,29 @@ audio { color-scheme:dark; }
 .gf :is(.panel,.job-row) :is(button,.btn,.choice,select) { border-radius: 7px; }
 .gf .panel .choice { margin-bottom: 10px; }
 .gf .panel .choice:not(:has(input:checked)) { background: var(--raised); }
-.gf .panel .primary, .gf .panel .download, .gf .job-row .btn-download { color: #191713; }
+.gf .panel :is(input[type=text],input[type=file],select,textarea) { border-color: var(--gf-input-line); }
+.gf .panel input::placeholder, .gf .panel textarea::placeholder { color: var(--muted); }
+.gf .panel :is(.secondary,.small-btn):hover:not(:disabled) { background: var(--gf-hover); }
+.gf :is(.primary,.download,.btn-download:not(.disabled),.btn-feedback.next-action) { color: var(--gf-on-blue); }
 .gf .panel .editor-head h2 { font: 600 20px/1.3 system-ui, sans-serif; }
 .gf .panel .edit-transport { margin-top: 14px; }
-.gf .panel .wave-wrap { background: #13151a; }
-.gf #playPauseBtn { background: var(--accent); color: #211f19; font-weight: 650; min-width: 86px; }
+.gf .panel .wave-wrap {
+  --wave-bg: #f5f8fa;
+  --wave-peak: #75899a;
+  --wave-sermon: #227457;
+  --wave-teaser: #80540d;
+  --wave-cursor: #193c59;
+  background: var(--wave-bg);
+}
+.gf .panel .key.teaser, .gf .teaser .marker-btn { border-color: var(--gf-ochre); }
+.gf .panel .key.teaser { background: var(--gf-ochre); }
+.gf .panel .marker-group.teaser h3 { color: var(--gf-ochre); }
+.gf .panel .segment.in-teaser { box-shadow: inset 3px 0 var(--gf-ochre); }
+.gf #playPauseBtn { background: var(--accent); color: var(--gf-on-blue); font-weight: 650; min-width: 86px; }
 .gf .transport .time { font: 14px ui-monospace, monospace; white-space: nowrap; }
 .gf .panel .marker-group h3 { font: 650 15px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 .gf .marker-btn { color: var(--text); }
-.gf .cuts-panel .marker-btn { color: #141414; }
+.gf .cuts-panel .marker-btn { color: var(--gf-on-blue); }
 .gf .panel .log-line .time { color: var(--accent); }
 .gf .panel .preview-row button { flex: 1 1 auto; }
 .gf .panel .badge { flex-shrink: 0; }
@@ -131,7 +145,7 @@ audio { color-scheme:dark; }
   .gf .panel .metric { padding: 8px; }
 }
 .gf .feedback-work :is(a,.label) { color: var(--accent); }
-.gf .feedback-work button { color: var(--bg); }
+.gf .feedback-work button { color: var(--gf-on-blue); }
 .gf .panel .secondary { color: var(--text); }
 .gf .panel .marker-row .value { background: var(--raised); border: 1px solid var(--border); border-radius: 5px; color: var(--text); }
 @container (min-width: 700px) and (max-width: 900px) {
