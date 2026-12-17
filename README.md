@@ -280,3 +280,11 @@ Files are written to `output/` using the timestamp-based job ID:
 ## License
 
 Personal/ministry project. Use at your own discretion.
+
+### Portal presentation
+
+Ship the complete `templates/` and `static/` trees together, including both
+`grace/` directories. The historic proxy installer lists only the files for
+initial nginx setup and is not an application updater. Shared shell updates
+come from the sibling `grace-free-ui` repository's `sync.py`. No shared server
+or frontend build is required.

@@ -1,0 +1,106 @@
+/* Grace Free Portal · shared by the independently deployed Flask tools. */
+:root {
+  --gf-navy: #263b4d;
+  --gf-paper: #f7f6f2;
+  --gf-blue: #365d78;
+  --gf-muted: #5e6971;
+  --gf-rule: #dbdfdf;
+  --gf-panel: #22242b;
+  --gf-field: #17191e;
+  --gf-button: #2d3038;
+  --gf-line: #464a55;
+  --gf-text: #f4f3ef;
+  --gf-sub: #bbc1cb;
+  --gf-gold: #e1bf70;
+  --gf-green: #8dd4ad;
+  --gf-red: #ff9c9c;
+  --gf-rail: clamp(188px, 18vw, 238px);
+  --gf-gap: clamp(20px, 3vw, 38px);
+}
+body.gf {
+  color-scheme: light;
+  margin: 0;
+  padding: 0 0 0 var(--gf-rail);
+  background: var(--gf-paper);
+  color: var(--gf-navy);
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
+}
+.gf [hidden] { display: none !important; }
+.gf :focus-visible { outline: 3px solid #609ed1; outline-offset: 3px; }
+.gf-skip {
+  position: fixed; top: 8px; left: 8px; z-index: 100;
+  transform: translateY(-160%); background: white; color: var(--gf-navy); padding: 10px;
+}
+.gf-skip:focus { transform: none; }
+.gf-rail {
+  display: flex; flex-direction: column; gap: 5px;
+  position: fixed; inset: 0 auto 0 0; width: var(--gf-rail); z-index: 12;
+  padding: 26px 12px; overflow: auto;
+  color: white; background: var(--gf-navy);
+}
+.gf-rail a {
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  color: #f2f6fa; text-decoration: none; border-radius: 8px;
+}
+.gf-brand { margin: 0 0 20px 4px; }
+.gf-brand img { border-radius: 50%; padding: 2px; background: #fcfbf8; }
+.gf-brand strong { display: block; font: bold 20px/1.1 Georgia, serif; letter-spacing: -.03em; }
+.gf-brand small, .gf-section, .gf-title h1::before {
+  display: block; text-transform: uppercase; font: 650 11px/1.4 system-ui, sans-serif;
+  letter-spacing: .12em;
+}
+.gf-brand small { font-size: 10px; margin-top: 3px; font-weight: 500; color: #c9d6df; }
+.gf-rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.gf-section { margin: 19px 10px 5px; font-size: 10px; color: #b6c9d7; }
+.gf-section:not(:has(+ a:not([hidden]))):not(:has(+ a + a:not([hidden]))) { display: none; }
+.gf-link { padding: 9px 10px; font-size: 15px; font-weight: 500; }
+.gf-link:hover { background: #ffffff14; }
+.gf-link[aria-current] { background: #ffffff20; box-shadow: inset 3px 0 var(--gf-gold); font-weight: 650; }
+.gf-place { margin: auto 9px 0; border-top: 1px solid #ffffff30; padding-top: 16px; color: #cbd7df; font-size: 13px; }
+.gf .gf-page {
+  margin-inline: auto; padding: var(--gf-gap) var(--gf-gap) 4rem;
+  max-width: 1200px; min-width: 0; width: 100%;
+  container-type: inline-size;
+}
+.gf .gf-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 0; margin: 0 0 24px; flex-wrap: wrap; border: 0; background: transparent;
+}
+.gf .gf-title > * { min-width: 0; }
+.gf .gf-title h1 {
+  font: 500 clamp(28px, 3.6vw, 39px)/1.1 Georgia, serif;
+  letter-spacing: -.04em; text-transform: none; color: var(--gf-navy);
+  overflow-wrap: anywhere; margin: 0;
+}
+.gf-title h1::before { content: var(--gf-section, "Ministry & Media"); color: #866325; margin-bottom: 6px; }
+.gf .gf-title :is(p,.sub,.header-meta) { margin: 6px 0 0; color: var(--gf-muted); font: 14px/1.45 system-ui, sans-serif; }
+.gf .gf-title a { color: var(--gf-blue); font: 600 14px/1.4 system-ui, sans-serif; text-decoration: none; }
+.gf .gf-title a:hover { color: var(--gf-navy); text-decoration: underline; }
+.gf .gf-title .back { order: 1; }
+.gf :is(.gf-dark,.gf-dark button,.gf-dark input) { accent-color: var(--gf-gold); }
+.gf .gf-dark { background: var(--gf-panel); color: var(--gf-text); color-scheme: dark; border: 1px solid var(--gf-line); border-radius: 12px; }
+.gf :is(button,a,input,select,textarea) { touch-action: manipulation; }
+@media (max-width: 900px) {
+  :root { --gf-rail: 166px; }
+  .gf-rail { padding-inline: 9px; }
+  .gf-brand { gap: 6px; margin-left: 0; }
+  .gf-brand img { width: 36px; height: 36px; }
+  .gf-brand strong { font-size: 18px; }
+  .gf-brand small, .gf-section { font-size: 9px; }
+}
+@media (max-width: 700px) {
+  :root { --gf-rail: 0px; --gf-gap: 16px; }
+  .gf-rail { position: static; flex-direction: row; align-items: center; padding: 9px 12px; width: 100%; gap: 2px; flex-wrap: wrap; }
+  .gf-brand { margin: 0 auto 0 0; }
+  .gf-section, .gf-place, .gf-link svg { display: none; }
+  .gf-rail .gf-link { padding: 8px; font-size: 14px; }
+  .gf .gf-title { margin-bottom: 16px; gap: 10px; }
+}
+@media (max-width: 530px) {
+  .gf-brand span { display: none; }
+  .gf-rail .gf-link { padding: 6px; font-size: 12px; }
+}
+@media (pointer: coarse) {
+  .gf :is(button,.btn,summary,select) { min-height: 44px; }
+  .gf input:not([type=checkbox],[type=radio]), .gf textarea { font-size: 16px; }
+}

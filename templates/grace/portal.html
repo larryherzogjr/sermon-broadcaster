@@ -1,0 +1,28 @@
+{# The current service and Home work even without a homepage session. #}
+{% set home = 'https://home.grace/' %}
+{% set tools = [
+    ('bulletin-generator', 'Bulletins', 'bulletin/', 'M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6'),
+    ('sermon-broadcaster', 'Sermon', 'sermon/', 'M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14M10 12a2 2 0 1 1 4 0a2 2 0 1 1-4 0'),
+    ('unifi', 'UniFi', 'cameras/', 'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4')
+] %}
+<a class="gf-skip" href="#gf-main">Skip to content</a>
+<nav class="gf-rail" aria-label="Grace Free tools">
+  <a class="gf-brand" href="{{ home }}" aria-label="Grace Free home">
+    <img src="{{ url_for('static', filename='grace/emblem.png') }}" width="40" height="40" alt="">
+    <span><strong>Grace Free</strong><small>Internal Tools</small></span>
+  </a>
+  <a class="gf-link" href="{{ home }}">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home
+  </a>
+  {% for key, label, path, icon in tools %}
+    {% if key != 'sermon-broadcaster' %}
+      <span class="gf-section">{{ 'Operations' if key == 'unifi' else 'Ministry & Media' }}</span>
+    {% endif %}
+    <a class="gf-link" data-gf-tool="{{ key }}"
+       {% if key == active_tool %}aria-current="page" href="{{ request.script_root }}/"
+       {% else %}hidden href="{{ home }}{{ path }}"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>{{ label }}
+    </a>
+  {% endfor %}
+  <div class="gf-place">Grace Free Lutheran<br>Valley City, ND</div>
+</nav>

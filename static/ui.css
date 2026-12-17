@@ -73,3 +73,69 @@ audio { color-scheme:dark; }
  .editor-head,.transport { flex-wrap:wrap; } .marker-row { grid-template-columns:50px minmax(0,1fr); } .marker-controls { grid-column:1/-1; justify-content:flex-start; }
  .wave-legend { flex-wrap:wrap; } .choice { padding:.8rem; } .job-row { padding:1rem; } .btn-delete { margin-left:0; } .bubble { max-width:100%; } .input-row { flex-wrap:wrap; } .input-row textarea { min-width:0; width:100%; }
 }
+
+/* Warm portal frame, charcoal recording and review surfaces. */
+.gf {
+  --bg: var(--gf-field); --surface: var(--gf-panel); --raised: var(--gf-button);
+  --surface-raised: var(--gf-button); --border: var(--gf-line);
+  --text: var(--gf-text); --muted: var(--gf-sub); --text-muted: var(--gf-sub);
+  --accent: var(--gf-gold); --green: var(--gf-green);
+}
+.gf .gf-page { --gf-section: "Ministry & Media"; }
+.gf .steps .step {
+  color: var(--gf-muted); border-color: var(--gf-rule); padding-inline: 3px;
+  font: 600 14px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none;
+}
+.gf .step.done { color: #38674c; border-color: currentColor; }
+.gf .step.active { color: var(--gf-blue); border-color: currentColor; }
+.gf :is(.panel,.job-row) {
+  color-scheme: dark; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); padding: clamp(16px, 2.8cqw, 26px);
+  border-radius: 12px; box-shadow: 0 3px 8px #14283f12;
+  min-width: 0; overflow-wrap: anywhere;
+}
+.gf .gf-title { flex-wrap: wrap; }
+.gf :is(.panel,.job-row) :is(input,select,textarea) { min-width: 0; max-width: 100%; }
+.gf .panel :is(.field,.choice,.choice span,.source-grid > div,.editor-head > div,.metric,.segment span) { min-width: 0; }
+.gf :is(.panel,.job-row) :is(button,.btn,.choice,select) { border-radius: 7px; }
+.gf .panel .choice { margin-bottom: 10px; }
+.gf .panel .choice:not(:has(input:checked)) { background: var(--raised); }
+.gf .panel .primary, .gf .panel .download, .gf .job-row .btn-download { color: #191713; }
+.gf .panel .editor-head h2 { font: 600 20px/1.3 system-ui, sans-serif; }
+.gf .panel .edit-transport { margin-top: 14px; }
+.gf .panel .wave-wrap { background: #13151a; }
+.gf #playPauseBtn { background: var(--accent); color: #211f19; font-weight: 650; min-width: 86px; }
+.gf .transport .time { font: 14px ui-monospace, monospace; white-space: nowrap; }
+.gf .panel .marker-group h3 { font: 650 15px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.gf .marker-btn { color: var(--text); }
+.gf .cuts-panel .marker-btn { color: #141414; }
+.gf .panel .log-line .time { color: var(--accent); }
+.gf .panel .preview-row button { flex: 1 1 auto; }
+.gf .panel .badge { flex-shrink: 0; }
+.gf #list > .empty { color: var(--gf-muted); }
+.gf .job-row .title { overflow-wrap: anywhere; }
+.gf .feedback-work { max-width: 820px; margin: 0 auto; }
+.gf .panel .input-row textarea { min-width: 0; }
+.gf .gf-title .sub { overflow-wrap: anywhere; }
+@container (max-width: 820px) {
+  .gf :is(.source-grid,.workspace-grid,.marker-grid) { grid-template-columns: minmax(0,1fr); }
+  .gf .plan { position: static; }
+}
+@container (max-width: 570px) {
+  .gf :is(.transport,.editor-head,.status-head,.input-row,.job-row,.job-row .actions) { flex-wrap: wrap; }
+  .gf .steps .step { font-size: 12px; }
+  .gf .panel .edit-transport label { margin-left: 0; }
+  .gf .panel .marker-row { grid-template-columns: 55px minmax(0,1fr); }
+  .gf .panel .marker-controls { grid-column: 1/-1; justify-content: flex-start; }
+  .gf .panel .segment { grid-template-columns: 55px minmax(0,1fr); }
+  .gf .panel .metric { padding: 8px; }
+}
+.gf .feedback-work :is(a,.label) { color: var(--accent); }
+.gf .feedback-work button { color: var(--bg); }
+.gf .panel .secondary { color: var(--text); }
+.gf .panel .marker-row .value { background: var(--raised); border: 1px solid var(--border); border-radius: 5px; color: var(--text); }
+@container (min-width: 700px) and (max-width: 900px) {
+  .gf .marker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gf .marker-row { grid-template-columns: 55px minmax(0,1fr); }
+  .gf .marker-controls { grid-column: 1/-1; justify-content: flex-start; }
+}

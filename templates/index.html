@@ -139,13 +139,15 @@
         }
     </style>
     <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
+  {% include 'grace/portal-assets.html' %}
 </head>
-<body>
-<div class="shell">
-    <header>
+<body class="gf">
+{% set active_tool = 'sermon-broadcaster' %}
+{% include 'grace/portal.html' %}
+<main class="gf-page shell" id="gf-main">
+    <header class="gf-title">
         <div>
             <h1>Sermon Broadcaster</h1>
-            <p>Choose the message. We’ll handle the broadcast edit.</p>
         </div>
         <nav class="header-actions" aria-label="Broadcast actions">
             <a class="hidden" id="newSessionLink" href="{{ request.script_root }}/">New session</a>
@@ -231,6 +233,7 @@
                 <span>Click to seek. Drag a colored marker for a precise crop.</span>
                 <span class="time"><span id="currentTime">0:00.0</span> / <span id="totalTime">0:00</span></span>
             </div>
+            <div class="wave-wrap"><canvas id="waveform" height="150" aria-label="Audio waveform timeline; use the time fields below for keyboard editing"></canvas></div>
             <div class="edit-transport">
                 <button class="secondary" id="backTenBtn" type="button">−10s</button>
                 <button class="secondary" id="playPauseBtn" type="button">Play</button>
@@ -245,7 +248,6 @@
                     <option value="2">2×</option>
                 </select>
             </div>
-            <div class="wave-wrap"><canvas id="waveform" height="150" aria-label="Audio waveform timeline; use the time fields below for keyboard editing"></canvas></div>
             <div class="edit-transport"><label for="waveZoom">Zoom</label><select id="waveZoom"><option value="1">Full recording</option><option value="4">4×</option><option value="16">16×</option><option value="64">64×</option></select><label for="wavePosition">Timeline position</label><input id="wavePosition" type="range" min="0" max="1000" value="0" aria-label="Timeline position"><button class="small-btn" id="followPlayhead">Show playhead</button></div>
             <div class="wave-legend"><span><i class="key sermon"></i>Sermon</span><span><i class="key teaser"></i>Teaser</span><span><i class="key cut"></i>Cut</span></div>
 
@@ -326,7 +328,7 @@
         <div id="finishedPlayers"></div><div class="finish-actions" id="downloadButtons"></div>
         <button class="secondary" style="margin-top:1rem" onclick="window.location.href='{{ request.script_root }}/'">Start another broadcast</button>
     </section>
-</div>
+</main>
 
 <script>
     const DEFAULT_SERMON_DURATION = '{{ default_duration }}';
@@ -732,13 +734,36 @@
         const w = box.width, h = 180, duration = viewSpan();
         viewStart = Math.min(viewStart, Math.max(0,state.review.audio_duration-duration));
         const xFor = value => (value-viewStart)/duration*w;
-        $('wavePosition').value = String(viewStart/Math.max(1,state.review.audio_duration-duration)*1000); ctx.clearRect(0,0,w,h); ctx.fillStyle = '#111115'; ctx.fillRect(0,0,w,h);
+        $('wavePosition').value = String(viewStart/Math.max(1,state.review.audio_duration-duration)*1000); ctx.clearRect(0,0,w,h); ctx.fillStyle = '#13151a'; ctx.fillRect(0,0,w,h);
         const region = (start,end,color) => { if (start == null || end == null) return; ctx.fillStyle=color; ctx.fillRect(xFor(start),0,Math.max(1,(end-start)/duration*w),h); };
         region(state.markers.sermon_start,state.markers.sermon_end,'rgba(98,167,117,.20)'); region(state.markers.teaser_start,state.markers.teaser_end,'rgba(209,179,90,.32)');
         if(state.cut.enabled) region(state.cut.start,state.cut.end,'rgba(197,101,101,.38)');
-        const peaks = state.waveform.peaks || []; ctx.strokeStyle = '#a9a6a0'; ctx.lineWidth = 1; ctx.beginPath(); peaks.forEach((peak,i) => { const x=xFor(i/Math.max(1,peaks.length-1)*state.review.audio_duration); if(x<0||x>w)return; const amp=Math.max(1,peak*h*.28); ctx.moveTo(x,h/2-amp); ctx.lineTo(x,h/2+amp); }); ctx.stroke();
-        const marker = (value,color,atTop,label) => { if (value == null) return; const x=xFor(value); if(x<0||x>w)return; ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); ctx.beginPath(); ctx.arc(x,atTop?8:h-8,6,0,Math.PI*2); ctx.fill(); ctx.font="11px system-ui"; const lane = label.startsWith('Teaser') ? 16 : label.startsWith('Cut') ? 32 : 0; ctx.fillText(label,Math.max(4,Math.min(w-90,x+9)),atTop?22+lane:h-30-lane); };
-        marker(state.markers.sermon_start,'#62a775',true,'Sermon start'); marker(state.markers.sermon_end,'#62a775',false,'Sermon end'); marker(state.markers.teaser_start,'#d1b35a',true,'Teaser start'); marker(state.markers.teaser_end,'#d1b35a',false,'Teaser end');
+        const peaks = state.waveform.peaks || []; ctx.strokeStyle = '#939ba9'; ctx.lineWidth = 1; ctx.beginPath(); peaks.forEach((peak,i) => { const x=xFor(i/Math.max(1,peaks.length-1)*state.review.audio_duration); if(x<0||x>w)return; const amp=Math.max(1,peak*h*.28); ctx.moveTo(x,h/2-amp); ctx.lineTo(x,h/2+amp); }); ctx.stroke();
+        // Reuse the same waveform path so the highlight tracks actual crop boundaries.
+        const trace = new Path2D();
+        trace.rect(xFor(state.markers.sermon_start), 0,
+                   xFor(state.markers.sermon_end) - xFor(state.markers.sermon_start), h);
+        ctx.save();
+        ctx.clip(trace);
+        ctx.strokeStyle = '#8dd4ad';
+        ctx.stroke();
+        ctx.restore();
+        const marker = (value, color, atTop, label) => {
+            if (value == null) return;
+            const x = xFor(value);
+            if (x < 0 || x > w) return;
+            const bottom = h - 22; // Reserve the bottom row for the time scale.
+            ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, bottom); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, atTop ? 8 : bottom - 8, 5, 0, Math.PI * 2); ctx.fill();
+            const lane = label.startsWith('Teaser') ? 16 : label.startsWith('Cut') ? 32 : 0;
+            const text = w < 460 ? label.replace('Sermon ', '') : label;
+            ctx.font = '11px system-ui';
+            const width = ctx.measureText(text).width;
+            const left = x + 9 + width < w ? x + 9 : x - width - 9;
+            ctx.fillText(text, Math.max(4, left), atTop ? 17 + lane : bottom - 8 - lane);
+        };
+        marker(state.markers.sermon_start,'#8dd4ad',true,'Sermon start'); marker(state.markers.sermon_end,'#8dd4ad',false,'Sermon end'); marker(state.markers.teaser_start,'#d1b35a',true,'Teaser start'); marker(state.markers.teaser_end,'#d1b35a',false,'Teaser end');
         if(state.cut.enabled){ marker(state.cut.start,'#c56565',true,'Cut start'); marker(state.cut.end,'#c56565',false,'Cut end'); }
         ctx.font='11px ui-monospace'; ctx.fillStyle='#aaa69d'; for(let i=0;i<=4;i++){const x=i*w/4; ctx.textAlign=i===0?'left':i===4?'right':'center'; ctx.fillText(fmt(viewStart+i*duration/4),i===0?4:i===4?w-4:x,h-5); ctx.textAlign='left'; ctx.strokeStyle='#3d3d48'; ctx.beginPath(); ctx.moveTo(x,h-22); ctx.lineTo(x,h-17); ctx.stroke();}
         const playhead = xFor($('sourceAudio').currentTime || 0); ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(playhead,0); ctx.lineTo(playhead,h); ctx.stroke();

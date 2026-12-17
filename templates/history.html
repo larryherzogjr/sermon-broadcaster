@@ -177,10 +177,13 @@
         }
     </style>
     <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
+  {% include 'grace/portal-assets.html' %}
 </head>
-<body>
-    <div class="container">
-        <header>
+<body class="gf">
+{% set active_tool = 'sermon-broadcaster' %}
+{% include 'grace/portal.html' %}
+    <main class="gf-page container" id="gf-main">
+        <header class="gf-title">
             <h1>Job History</h1>
             <a href="{{ request.script_root }}/">+ Start New Broadcast</a>
         </header>
@@ -188,7 +191,7 @@
         <div id="list">
             <div class="empty">Loading…</div>
         </div>
-    </div>
+    </main>
 
     <script>
         const APP_TIME_ZONE = {{ app_timezone | tojson }};

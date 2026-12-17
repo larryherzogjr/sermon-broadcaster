@@ -259,16 +259,20 @@
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
     <link rel="stylesheet" href="{{ request.script_root }}/static/ui.css">
+  {% include 'grace/portal-assets.html' %}
 </head>
-<body>
-    <div class="container">
-        <header>
+<body class="gf">
+{% set active_tool = 'sermon-broadcaster' %}
+{% include 'grace/portal.html' %}
+    <main class="gf-page container" id="gf-main">
+        <header class="gf-title">
             <div>
                 <h1 id="title">Feedback</h1>
                 <div class="sub" id="subTitle">job {{ job_id }}</div>
             </div>
             <a href="{{ request.script_root }}/history">&larr; History</a>
         </header>
+        <section class="panel feedback-work">
 
         <div id="submittedBanner" class="submitted-banner" style="display:none;">
             <div class="label">Feedback submitted</div>
@@ -310,7 +314,8 @@
             </div>
             <button id="submitBtn" onclick="submitFeedback()">Submit to GitHub</button>
         </div>
-    </div>
+    </section>
+    </main>
 
     <script>
         const JOB_ID = {{ job_id | tojson }};

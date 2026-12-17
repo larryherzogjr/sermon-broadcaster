@@ -467,3 +467,14 @@ def test_manual_transcript_export_uses_current_audio_and_caches_selection(
     assert client.post(url, json=markers).status_code == 409
     assert client.post(url, json={**markers, "edit_count": 1}).status_code == 200
     assert lengths == [6, 6]
+
+
+@pytest.mark.parametrize("prefix", ["", "/sermon"])
+def test_portal_assets_use_active_mount(client, prefix):
+    for page in ["/", "/history"]:
+        html = client.get(prefix + page).get_data(as_text=True)
+        assert 'data-gf-tool="sermon-broadcaster"' in html
+        for asset in ("portal.css", "navigation.js", "emblem.png"):
+            path = prefix + "/static/grace/" + asset
+            assert f'"{path}"' in html
+            assert client.get(path).status_code == 200
