@@ -3,6 +3,7 @@
 {% set tools = [
     ('bulletin-generator', 'Bulletins', 'bulletin/', 'M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6'),
     ('sermon-broadcaster', 'Sermon', 'sermon/', 'M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14M10 12a2 2 0 1 1 4 0a2 2 0 1 1-4 0'),
+    ('announcements', 'Hall slides', 'announcements/', 'M2 4h20v13H2zM12 17v4M7 21h10M6 8h12M6 12h7'),
     ('unifi', 'UniFi', 'cameras/', 'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4')
 ] %}
 <a class="gf-skip" href="#gf-main">Skip to content</a>
@@ -15,11 +16,12 @@
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-7H9v7H3Z"/></svg>Home
   </a>
   {% for key, label, path, icon in tools %}
-    {% if key != 'sermon-broadcaster' %}
+    {% if key in ('bulletin-generator', 'unifi') %}
       <span class="gf-section">{{ 'Operations' if key == 'unifi' else 'Ministry & Media' }}</span>
     {% endif %}
     <a class="gf-link" data-gf-tool="{{ key }}"
-       {% if key == active_tool %}aria-current="page" href="{{ request.script_root }}/"
+       {% if key == 'announcements' %}aria-label="Hall slides · Fellowship Hall Announcements"{% endif %}
+       {% if key == active_tool %}aria-current="page" href="{{ active_tool_url|default(request.script_root ~ '/') }}"
        {% else %}hidden href="{{ home }}{{ path }}"{% endif %}>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>{{ label }}
     </a>
