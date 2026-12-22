@@ -162,12 +162,57 @@ def _leveled(audio, target, ceiling):
     return audio * min(target / rms, ceiling / peak)
 
 
-def _crossfade(first, second, seconds):
+def _crossfade(first, second, seconds, *, equal_power=False):
     overlap = round(seconds * RATE)
-    blend = np.linspace(0, 1, overlap, dtype=np.float32)
-    return np.concatenate((first[:-overlap],
-                           first[-overlap:] * (1 - blend) + second[:overlap] * blend,
-                           second[overlap:]))
+    blend = np.linspace(0, 1, overlap, dtype=first.dtype)
+    if equal_power:
+        fade_out, fade_in = np.cos(blend * np.pi / 2), np.sin(blend * np.pi / 2)
+    else:
+        fade_out, fade_in = 1 - blend, blend
+    join = first[-overlap:] * fade_out + second[:overlap] * fade_in
+    return np.concatenate((first[:-overlap], join, second[overlap:]))
+
+
+def theme_sources():
+    if config.BROADCAST_THEME_PATH:
+        return (Path(config.BROADCAST_THEME_PATH),)
+    return Path(config.INTRO_PATH), Path(config.OUTRO_PATH)
+
+
+def _choir_beds(intro_path, outro_path, announcement_end):
+    """Recover the orchestra and choir from the original broadcast mixes."""
+    def excerpt(path, start, end, gain_db):
+        # Decode from the beginning so MP3 seeking cannot shift the voice cuts.
+        audio, rate = sf.read(path, frames=round(end * RATE), always_2d=True)
+        if rate != RATE or len(audio) < round(end * RATE):
+            raise ValueError(f"Expected the original 44.1 kHz broadcast recording in {path.name}.")
+        times, db = zip(*gain_db)
+        offset = round(start * RATE)
+        gain = np.interp(np.arange(offset, len(audio)) / RATE, times, 10 ** (np.array(db) / 20))
+        return audio[offset:].mean(axis=1) * gain
+
+    # Reverse the old teaser dip before applying the current narration fades.
+    music = excerpt(intro_path, 0.22, 55.92, [
+        (2.6, 3), (3.6, 0), (8, 0), (10, 1), (12, 4), (15.8, 9.5),
+        (33.8, 9.5), (34.8, 8.5), (36.5, 0),
+    ])
+    # Repeat the opening horn call so the choir enters after the preacher.
+    opening = music[:round(9.2 * RATE)]
+    intro = _crossfade(opening, music, 0.98, equal_power=True)
+    choir_entry = 33.7 + (len(intro) - len(music)) / RATE
+    while choir_entry < announcement_end + 1.8:
+        intro = _crossfade(opening, intro, 0.98, equal_power=True)
+        choir_entry += len(opening) / RATE - 0.98
+    intro[-round(0.53 * RATE):] *= np.linspace(1, 0, round(0.53 * RATE))
+    intro = np.pad(intro, (0, round(0.32 * RATE)))
+
+    # Join the two clips in the breath before “till all the world” to
+    # preserve the final chord without carrying over the former host.
+    ending = excerpt(outro_path, 30.766, 47.9, [(30.76, 6.2), (31.8, 3.8), (33.4, 2.6)])
+    refrain = music[round(16.98 * RATE):round(45.295 * RATE)]
+    outro = _crossfade(refrain, ending, 0.174, equal_power=True)
+    outro[:round(0.30 * RATE)] *= np.linspace(0, 1, round(0.30 * RATE))
+    return _leveled(intro, 0.15, 0.72), _leveled(outro, 0.15, 0.72)
 
 
 def _join_refrains(opening, outro, announcement_end):
@@ -208,6 +253,20 @@ def _custom_beds(music, announcement_end, blessing_end):
     return _crossfade(bed[:head_frames], bed[-tail_frames:], 0.25), bed[-outro_frames:]
 
 
+def _theme_beds(sources, announcement_end, blessing_end):
+    if len(sources) == 2:
+        return _choir_beds(*sources, announcement_end)
+    theme, = sources
+    music = _leveled(_decode(theme), 0.15, 0.72)
+    piano = Path(config.ASSETS_DIR, config.PIANO_THEME_FILENAME)
+    master = Path(config.ASSETS_DIR, "st-lukes-theme.webm")
+    if piano.is_file() and filecmp.cmp(theme, piano, shallow=False):
+        return _piano_beds(music, announcement_end)
+    if master.is_file() and filecmp.cmp(theme, master, shallow=False):
+        return _refrain_beds(music, announcement_end)
+    return _custom_beds(music, announcement_end, blessing_end)
+
+
 def _mix(music, lines):
     bed = music.copy()
     t = np.arange(len(bed)) / RATE
@@ -235,12 +294,15 @@ def prepare_bumpers(preacher_id=None):
     speaker = next((s for s in roster if s["id"] == preacher_id), None) if preacher_id else roster[0]
     if speaker is None:
         raise ValueError("Select a saved preacher.")
-    theme = Path(config.BROADCAST_THEME_PATH)
-    if not theme.is_file():
-        raise RuntimeError("Install the configured broadcast theme or select Use legacy intro/outro.")
-    stat = theme.stat()
+    sources = theme_sources()
+    signatures = []
+    for path in sources:
+        if not path.is_file():
+            raise RuntimeError(f"Missing broadcast music file: {path.name}.")
+        stat = path.stat()
+        signatures.append((str(path), stat.st_size, stat.st_mtime_ns))
     texts = (WELCOME, introduction(speaker["spoken_name"]), CLOSING)
-    mix_id = _key("refrain-mix-v3", str(theme), stat.st_size, stat.st_mtime_ns, VOICE, MODEL, texts,
+    mix_id = _key("refrain-mix-v4", signatures, VOICE, MODEL, texts,
                   config.TEASER_WINDOW_START, config.TEASER_WINDOW_END)
     destination = Path(config.STATE_DIR, "bumper_mixes", mix_id)
     with _lock:
@@ -251,19 +313,11 @@ def prepare_bumpers(preacher_id=None):
             ]
             if NARRATOR_ENTRY + len(welcome) / RATE > config.TEASER_WINDOW_START - 0.2:
                 raise ValueError("The welcome narration runs into the teaser window.")
-            music = _leveled(_decode(theme), 0.15, 0.72)
-            piano = Path(config.ASSETS_DIR, config.PIANO_THEME_FILENAME)
-            master = Path(config.ASSETS_DIR, "st-lukes-theme.webm")
             lead = config.TEASER_WINDOW_END + 0.35
             announcement_end = lead + len(preacher) / RATE
-            if piano.is_file() and filecmp.cmp(theme, piano, shallow=False):
-                intro_music, outro_music = _piano_beds(music, announcement_end)
-            elif master.is_file() and filecmp.cmp(theme, master, shallow=False):
-                intro_music, outro_music = _refrain_beds(music, announcement_end)
-            else:
-                intro_music, outro_music = _custom_beds(
-                    music, announcement_end, NARRATOR_ENTRY + len(closing) / RATE
-                )
+            intro_music, outro_music = _theme_beds(
+                sources, announcement_end, NARRATOR_ENTRY + len(closing) / RATE
+            )
             intro = _mix(intro_music, [(NARRATOR_ENTRY, welcome), (lead, preacher)])
             outro = _mix(outro_music, [(NARRATOR_ENTRY, closing)])
             destination.parent.mkdir(parents=True, exist_ok=True)

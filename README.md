@@ -97,10 +97,8 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env before starting the app.
 
-# Add your bumper files to assets/
-# - assets/intro.mp3      (intro music with pre-ducked teaser window)
-# - assets/outro.mp3      (outro bumper)
-# - assets/intro_stock.mp3 (optional: pre-mixed stock teaser intro)
+# Keep the bundled assets/intro.mp3 and assets/outro.mp3 for the default theme.
+# Optionally add assets/intro_stock.mp3 for the pre-mixed stock teaser.
 ```
 
 When both bumper variants are requested, their intro-plus-outro durations must
@@ -108,17 +106,20 @@ match so both finished files can satisfy the same broadcast target.
 
 ### Broadcast intro and outro
 
-Install the supplied piano recording of “Lift High the Cross” as
-`assets/lift-high-the-cross-piano.flac` to use it for new broadcasts. The intro
-opens on the piano refrain and joins the final refrain during the teaser. In
-both bumpers the piano rises after the last spoken line and fades with the
-recording’s natural decay. Set `BROADCAST_THEME_PATH` to use an alternate theme.
-[Source recording](https://www.youtube.com/watch?v=p20020V0p_U).
+New broadcasts use the original brass and choir recording of “Lift High the Cross”
+with Roger’s announcements. The church has permission to use the recording.
+Leave `BROADCAST_THEME_PATH` unset for this mix. The app takes the music from
+the bundled `assets/intro.mp3` and `assets/outro.mp3` using cues specific to those
+recordings. It repeats the opening horn phrase to make room for the preacher
+announcement and keeps the choir’s full ending in the outro.
 
-Without the installed piano file, the default is `assets/st-lukes-theme.webm`.
-Kevin Kwan and the Christ & St. Luke’s Festival Brass performed the Carolyn Hamlin
-and Richard A. Nichols arrangement, and the church granted permission for its use.
-[Source recording](https://www.youtube.com/watch?v=lovEkx76VvQ).
+To use a different recording, set `BROADCAST_THEME_PATH` to its file path.
+The [piano recording](https://www.youtube.com/watch?v=p20020V0p_U) uses
+`assets/lift-high-the-cross-piano.flac` when installed and explicitly selected.
+The bundled [brass and organ recording](https://www.youtube.com/watch?v=lovEkx76VvQ)
+is `assets/st-lukes-theme.webm`. Kevin Kwan and the Christ & St. Luke’s Festival
+Brass performed the Carolyn Hamlin and Richard A. Nichols arrangement, and the
+church granted permission for its use.
 
 The bundled welcome, default preacher announcement and closing use the Ordinary
 Means Radio essays voice, Roger. Select a preacher when starting a broadcast.

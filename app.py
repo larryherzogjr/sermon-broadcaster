@@ -323,7 +323,7 @@ def health():
     checks = {
         "ffmpeg": bool(shutil.which("ffmpeg")),
         "ffprobe": bool(shutil.which("ffprobe")),
-        "st_lukes_theme": os.path.isfile(config.BROADCAST_THEME_PATH),
+        "broadcast_theme": all(path.is_file() for path in bumpers.theme_sources()),
         "intro": os.path.isfile(config.INTRO_PATH),
         "outro": os.path.isfile(config.OUTRO_PATH),
         "anthropic_key": bool(config.ANTHROPIC_API_KEY),
@@ -336,7 +336,7 @@ def health():
         "stock_intro": os.path.isfile(os.path.join(config.ASSETS_DIR, "intro_stock.mp3")),
     }
     required = (
-        checks["ffmpeg"], checks["ffprobe"], checks["intro"], checks["outro"], checks["st_lukes_theme"],
+        checks["ffmpeg"], checks["ffprobe"], checks["intro"], checks["outro"], checks["broadcast_theme"],
         checks["anthropic_key"], checks["transcription_configured"],
     )
     ready = all(required)

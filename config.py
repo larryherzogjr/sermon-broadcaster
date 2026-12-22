@@ -126,9 +126,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(STATE_DIR, exist_ok=True)
 os.makedirs(REVIEW_DIR, exist_ok=True)
 
-# Lift High the Cross, piano recording supplied for the broadcast.
+# By default the music comes from the two bundled broadcast recordings.
 PIANO_THEME_FILENAME = "lift-high-the-cross-piano.flac"
-_piano_theme = os.path.join(ASSETS_DIR, PIANO_THEME_FILENAME)
-_default_theme = _piano_theme if os.path.isfile(_piano_theme) else os.path.join(ASSETS_DIR, "st-lukes-theme.webm")
-BROADCAST_THEME_PATH = os.getenv("BROADCAST_THEME_PATH", _default_theme)
+BROADCAST_THEME_PATH = os.getenv("BROADCAST_THEME_PATH", "")
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
